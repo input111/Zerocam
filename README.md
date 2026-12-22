@@ -1,8 +1,19 @@
 # 零点相机 · Flutter App
 
+> 由于未依赖任何第三方 API，初次定位主要依赖手机自身的 GNSS/系统定位，室内和卫星信号弱时会比较慢。1.1.1 已在启动页提供“快速定位”入口，并提前启动定位流。
+
 **这是一个真正的 Android / iOS 移动 App，不是网页，也没有 WebView、HTML 或 React 页面。** 运行时全部由 `lib/` 下的 Flutter / Dart 代码驱动。
 
-当前版本：**1.1.0+3**（2026-12-22）。启动后自动自检相机、定位和地址；取景页实时显示当前模板水印；支持拍照、带水印录像、正常拍摄的备注输入，以及藏在“我的 → 高级功能”里的单次水印编辑。
+当前版本：**1.1.1+4**（2026-12-22）。启动后自动自检相机、定位和地址；取景页实时显示当前模板水印；支持拍照、带水印录像、正常拍摄的备注输入，以及藏在“我的 → 高级功能”里的单次水印编辑。
+
+---
+
+## 1.1.1 启动更快
+
+- **定位流提前启动**：启动自检现在先启动定位请求/流，再初始化相机。GNSS 搜星从更早的时间点开始，相机权限和硬件初始化期间定位可并行进行；高精度要求没有降低。
+- **启动页提供“快速定位”按钮**：定位长时间未就绪时（高精度搜星受室内/卫星信号影响），可以直接切换到 `LocationAccuracy.medium` 快速定位；切换后会按新模式重启定位请求，时间校准也会用这个更快返回的位置完成。
+- 快速定位会降低定位精度，水印仍显示真实精度值；下次启动默认仍从高精度开始，不会悄悄改变用户的选择。
+- 当前“时间校准”仍然是相对定位时间戳的校准，必须等拿到第一个位置才会完成；快速定位缩短的是拿到第一个位置的时间。
 
 ---
 
@@ -37,8 +48,8 @@
    - 官方模板水印包含品牌标题、时间、项目、地址、经纬度、定位精度和备注；官方品牌名不再重复显示为“零点相机 / 零点相机官方”。
 8. **体积与内存优化**
    - 发布包按 ABI 拆分，不再把 x86_64、arm64-v8a、armeabi-v7a 三个架构塞进同一个 APK：
-     - `zerocam-1.1.0-arm64-release.apk`：约 **36.1 MB**（绝大多数现代安卓手机）。
-     - `zerocam-1.1.0-armeabi-v7a-release.apk`：约 **32.9 MB**（32 位老机型）。
+     - `zerocam-1.1.1-arm64-release.apk`：约 **36.1 MB**（绝大多数现代安卓手机）。
+     - `zerocam-1.1.1-armeabi-v7a-release.apk`：约 **32.9 MB**（32 位老机型）。
      - 之前单个通用包约 60 MB；拆 ABI 后单个安装包明显变小。
    - 模板/编辑/相机占位图按显示尺寸降采样；最近成片缩略图只解码 160px；图片缓存上限设为 64 MB。
    - 录像不再把 720p 原片强制放大到 1080p，按源宽度 720 输出；FFmpeg 限制为 2 个线程，降低合成时的内存与发热。
@@ -73,7 +84,7 @@
   - 录像开始时冻结水印数据；停止后渲染水印层，FFmpeg 烧录进视频；结果页播放、保存到相册、分享、重新拍摄。
   - 结果视频保存在 App 文档目录 `videos/`；原始录像和临时水印 PNG 在合成后清理。
 - **定位与时间页**：当前精度、时间偏差、海拔、更新频率；高精度/实时更新开关；地址解析状态；重新校准时间；补充楼栋/单元/门牌并持久化。
-- **我的**：免费承诺卡、当前模板、定位状态、地址解析入口、高级功能入口、赞助开发者弹层（用户提供的微信收款码）、版本 1.1.0。
+- **我的**：免费承诺卡、当前模板、定位状态、地址解析入口、高级功能入口、赞助开发者弹层（用户提供的微信收款码）、版本 1.1.1。
 - **隐私边界**：Android 清单**未申请 INTERNET 权限**；不登录、不加广告、不接统计 SDK；App 自身不上传照片/视频。新增 `RECORD_AUDIO` 仅用于带声音视频；拒绝后自动静音。详细地址由系统 Geocoder 处理，系统服务自身可能联网，已在定位页和“我的”页说明。
 - **本地存储**：模板名称/字段/项目天气备注内容、补充门牌、高级功能开关、最近一次照片快照元数据、最近一次原始照片。
 - **相机资源管理**：离开取景页、进入后台时释放相机；返回时重新初始化；相机租约避免旧页面误释放）。
@@ -114,7 +125,7 @@ zerocam_app/
 ├─ assets/images/        # 模板占位图 + 用户提供的微信收款码
 ├─ assets/icon/          # 图标源文件
 ├─ tools/generate_icon.py
-├─ test/                 # 13 个单元/组件测试
+├─ test/                 # 14 个单元/组件测试
 └─ android/ ios/
 ```
 
@@ -127,13 +138,13 @@ cd zerocam_app
 flutter pub get
 flutter run                 # 连接 Android/iOS 设备
 flutter analyze             # 当前 No issues found
-flutter test                # 当前 13 个测试全部通过
+flutter test                # 当前 14 个测试全部通过
 flutter build apk --release --split-per-abi
 ```
 
-- 当前发布包（Android，按 ABI 拆分；见 [GitHub Releases](https://github.com/input111/Zerocam/releases/tag/v1.1.0)）：
-  - `zerocam-1.1.0-arm64-release.apk`，约 36.1 MB。
-  - `zerocam-1.1.0-armeabi-v7a-release.apk`，约 32.9 MB。
+- 当前发布包（Android，按 ABI 拆分；见 [GitHub Releases](https://github.com/input111/Zerocam/releases/tag/v1.1.1)）：
+  - `zerocam-1.1.1-arm64-release.apk`，约 36.1 MB。
+  - `zerocam-1.1.1-armeabi-v7a-release.apk`，约 32.9 MB。
   - 源码仓库：<https://github.com/input111/Zerocam>。
   - 优先安装 arm64 包；32 位老手机安装 armeabi-v7a 包。旧的通用包把三个 ABI 都打进去，所以会有约 60 MB。
 - `android/app/build.gradle.kts` 里 release 仍使用 Flutter 模板的 debug 签名配置，**仅供安装验收**；要上架必须换成自己的正式 `keystore`，并修改包名 `com.zerocam.zerocam_app`（如需要）。
@@ -146,7 +157,7 @@ flutter build apk --release --split-per-abi
 ## 验证记录（2026-12-22）
 
 - `flutter analyze`：`No issues found!`
-- `flutter test`：13 个测试全部通过（地址整理 4、模板存储与官方默认迁移 3、水印渲染 2、±200 m 定位页布局 1、高级水印/模板内容 2、水印设置隐藏入口与备注输入框 1）。
+- `flutter test`：14 个测试全部通过（地址整理 4、模板存储与官方默认迁移 3、水印渲染 2、启动页快速定位入口 1、±200 m 定位页布局 1、高级水印/模板内容 2、水印设置隐藏入口与备注输入框 1）。
 - `flutter build apk --debug`：通过。
 - `flutter build apk --release --split-per-abi`：通过，arm64 36.1 MB、armeabi-v7a 32.9 MB、x86_64 40.8 MB。
 - Android 14 模拟器（Google APIs x86_64）：

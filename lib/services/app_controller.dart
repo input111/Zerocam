@@ -158,8 +158,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _initializing = true;
     notifyListeners();
     await ensureOfficialDefaultTemplate();
-    await initializeCamera();
+    // 先启动定位流再做相机初始化：GNSS 搜星从更早的时间点开始，
+    // 相机权限/初始化期间定位可以并行进行，不改变高精度要求。
     await initializeLocation();
+    await initializeCamera();
     _initializing = false;
     _initialized = true;
     notifyListeners();
@@ -433,13 +435,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_highAccuracy == value) return;
     _highAccuracy = value;
     notifyListeners();
-    if (_locationReady) {
-      try {
-        await _restartLocationUpdates();
-        unawaited(_refreshCurrentPosition());
-      } catch (_) {
-        // 保持上一次可用结果，下一次定位时重试。
-      }
+    if (_locationSettingUp) return;
+    try {
+      // 即使还没有拿到第一点，也要按新的精度模式重启定位请求，
+      // 这样启动页的“快速定位”才能真正缩短等待时间。
+      await _restartLocationUpdates();
+      unawaited(_refreshCurrentPosition());
+    } catch (_) {
+      // 保持上一次可用结果，下一次定位时重试。
     }
   }
 

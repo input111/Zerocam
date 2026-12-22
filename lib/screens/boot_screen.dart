@@ -66,7 +66,7 @@ class _BootScreenState extends State<BootScreen> {
       ),
       _CheckItem(
         icon: Icons.explore_outlined,
-        label: '高精度定位',
+        label: controller.highAccuracy ? '高精度定位' : '快速定位',
         value: controller.locationReady
             ? '已锁定 · ${formatAccuracy(accuracy)}'
             : controller.locationError != null
@@ -212,6 +212,44 @@ class _BootScreenState extends State<BootScreen> {
                       ],
                     ),
                   ),
+                  if (!controller.initializing &&
+                      !controller.locationReady &&
+                      controller.locationError == null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            controller.highAccuracy
+                                ? '高精度搜星受室内和卫星信号影响，可先用快速定位。'
+                                : '已切换快速定位，精度会降低，正在获取位置…',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                        if (controller.highAccuracy)
+                          TextButton(
+                            onPressed: () => controller.setHighAccuracy(false),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.accent,
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text(
+                              '快速定位',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   const Text(
                     '禹州锝氘云科技·input制作·承诺永久免费',

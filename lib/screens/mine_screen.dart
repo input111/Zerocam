@@ -150,10 +150,10 @@ class MineScreen extends StatelessWidget {
                         _NavRow(
                           icon: Icons.settings_outlined,
                           label: '版本',
-                          value: '1.1.0',
+                          value: '1.1.1',
                           showChevron: false,
                           onTap: () => showAppToast(
-                            '零点相机 1.1.0 · Android / iOS',
+                            '零点相机 1.1.1 · Android / iOS',
                           ),
                         ),
                       ],
