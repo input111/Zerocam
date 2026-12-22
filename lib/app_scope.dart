@@ -1,0 +1,24 @@
+import 'package:flutter/widgets.dart';
+
+import 'services/app_controller.dart';
+
+/// 把 AppController 共享给路由树里的所有页面。
+class AppScope extends InheritedNotifier<AppController> {
+  const AppScope({
+    super.key,
+    required AppController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static AppController of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'AppScope 未挂载');
+    return scope!.notifier!;
+  }
+
+  static AppController read(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'AppScope 未挂载');
+    return scope!.notifier!;
+  }
+}
