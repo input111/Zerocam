@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../models/app_template.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_toast.dart';
@@ -101,7 +104,6 @@ class MineScreen extends StatelessWidget {
                         _NavRow(
                           icon: Icons.tune,
                           label: '高级功能',
-                          value: controller.advancedEnabled ? '已开启' : '未开启',
                           onTap: () =>
                               Navigator.of(context).pushNamed('/advanced'),
                         ),
@@ -131,6 +133,19 @@ class MineScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const _GroupLabel('体验'),
+                  AppCard(
+                    child: _SwitchRow(
+                      icon: Icons.vibration,
+                      label: '触感震动',
+                      subtitle: '按钮点击时触发线性马达反馈',
+                      value: controller.hapticEnabled,
+                      onChanged: (value) {
+                        unawaited(controller.setHapticEnabled(value));
+                        showAppToast(value ? '触感震动已开启' : '触感震动已关闭');
+                      },
+                    ),
+                  ),
                   const _GroupLabel('关于'),
                   AppCard(
                     child: Column(
@@ -146,10 +161,10 @@ class MineScreen extends StatelessWidget {
                         _NavRow(
                           icon: Icons.settings_outlined,
                           label: '版本',
-                          value: '1.2.0',
+                          value: '1.3.0',
                           showChevron: false,
                           onTap: () =>
-                              showAppToast('零点相机 1.2.0 · Android / iOS'),
+                              showAppToast('零点相机 1.3.0 · Android / iOS'),
                         ),
                       ],
                     ),
@@ -373,8 +388,8 @@ class _NavRow extends StatelessWidget {
   const _NavRow({
     required this.icon,
     required this.label,
-    required this.value,
     required this.onTap,
+    this.value,
     this.accentIcon = false,
     this.showChevron = true,
     this.height = 56,
@@ -382,7 +397,7 @@ class _NavRow extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final String value;
+  final String? value;
   final VoidCallback onTap;
   final bool accentIcon;
   final bool showChevron;
@@ -390,12 +405,13 @@ class _NavRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasValue = value != null && value!.isNotEmpty;
     return Semantics(
       button: true,
-      label: '$label，$value',
+      label: hasValue ? '$label，$value' : label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: SizedBox(
           height: height,
           child: Padding(
@@ -416,20 +432,22 @@ class _NavRow extends StatelessWidget {
                     style: const TextStyle(fontSize: 14, color: AppColors.text),
                   ),
                 ),
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted,
+                if (hasValue) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      value!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ),
-                ),
+                ],
                 if (showChevron) ...[
                   const SizedBox(width: 4),
                   const Icon(
@@ -441,6 +459,60 @@ class _NavRow extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: AppColors.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(fontSize: 14, color: AppColors.text),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppSwitch(value: value, semanticLabel: label, onChanged: onChanged),
+          ],
         ),
       ),
     );

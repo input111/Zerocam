@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
-import '../services/app_controller.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/advanced_disclaimer_card.dart';
 import '../widgets/common.dart';
-import '../widgets/watermark_overrides_form.dart';
 
-/// 我的 → 高级功能：免责声明、开关，以及直接显示的水印编辑表单。
+/// 我的 → 高级功能：隐藏的高级工具入口。
 class AdvancedScreen extends StatefulWidget {
   const AdvancedScreen({super.key});
 
@@ -16,27 +15,17 @@ class AdvancedScreen extends StatefulWidget {
 }
 
 class _AdvancedScreenState extends State<AdvancedScreen> {
-  int _formEpoch = 0;
-
-  Future<void> _toggleAdvanced(AppController controller, bool value) async {
-    await controller.setAdvancedEnabled(value);
-    if (!mounted) return;
-    setState(() => _formEpoch++);
-  }
-
-  Future<void> _goShoot() async {
+  Future<void> _openWatermarkEdit() async {
     final controller = AppScope.read(context);
     if (!controller.advancedEnabled) {
       await controller.setAdvancedEnabled(true);
     }
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/camera', (route) => false);
+    Navigator.of(context).pushNamed('/watermark-edit');
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppScope.of(context);
-    final enabled = controller.advancedEnabled;
     return AppScaffold(
       child: Column(
         children: [
@@ -46,107 +35,138 @@ class _AdvancedScreenState extends State<AdvancedScreen> {
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const AdvancedDisclaimerCard(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 22),
+                  const Text(
+                    '工具',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.1,
+                      color: AppColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
                   AppCard(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                    child: Row(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                '启用水印编辑',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.text,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                '开启后可在这里填写本次水印编辑内容；取景页不会新增入口，拍摄界面与主页保持一致。',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.5,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
+                        _AdvancedEntry(
+                          icon: Icons.edit_note,
+                          title: '水印编辑',
+                          subtitle: '编辑下一次拍摄的水印文字',
+                          onTap: _openWatermarkEdit,
                         ),
-                        AppSwitch(
-                          value: enabled,
-                          semanticLabel: '启用水印编辑',
-                          onChanged: (value) =>
-                              _toggleAdvanced(controller, value),
+                        const AppDivider(),
+                        _AdvancedEntry(
+                          icon: Icons.add_photo_alternate_outlined,
+                          title: '图片水印添加',
+                          subtitle: '选择图片，裁剪并添加水印',
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pushNamed('/image-watermark'),
+                        ),
+                        const AppDivider(),
+                        _AdvancedEntry(
+                          icon: Icons.video_library_outlined,
+                          title: '视频水印添加',
+                          subtitle: '选择视频，裁剪并添加水印',
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pushNamed('/video-watermark'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      const Text(
-                        '水印编辑',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '仅本次拍摄生效',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: enabled ? AppColors.accent : AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   const Text(
-                    '修改只作用于下一次拍摄，不会写入模板；生成的照片和视频不会额外标注。',
+                    '水印编辑只影响下一次拍摄；图片/视频水印生成只保存你选择的那一份媒体，不会改动原文件。',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.muted,
                       height: 1.6,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  WatermarkOverridesForm(
-                    key: ValueKey('advanced-form-$_formEpoch'),
-                    controller: controller,
-                    enabled: enabled,
-                  ),
                 ],
               ),
             ),
           ),
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.bg,
-              border: Border(top: BorderSide(color: AppColors.line)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: AppButton(
-                label: enabled ? '去拍摄' : '开启并去拍摄',
-                icon: Icons.arrow_forward,
-                iconAfter: true,
-                block: true,
-                onPressed: _goShoot,
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class _AdvancedEntry extends StatelessWidget {
+  const _AdvancedEntry({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$title，$subtitle',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: HapticService.wrap(onTap),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  border: Border.all(color: AppColors.line),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 18, color: AppColors.text),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, size: 17, color: AppColors.faint),
+            ],
+          ),
+        ),
       ),
     );
   }

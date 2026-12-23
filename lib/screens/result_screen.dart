@@ -16,9 +16,24 @@ import '../widgets/common.dart';
 import '../widgets/watermark_overlay.dart';
 
 class ResultScreen extends StatefulWidget {
-  const ResultScreen({super.key, required this.snapshot});
+  const ResultScreen({
+    super.key,
+    required this.snapshot,
+    this.title = '拍摄结果',
+    this.retakeLabel = '重新拍摄',
+    this.targetOutputWidth,
+  });
 
   final CaptureSnapshot snapshot;
+
+  /// 顶部标题；导入图片水印时使用“水印图片”。
+  final String title;
+
+  /// 返回按钮文案；导入图片时使用“返回编辑”。
+  final String retakeLabel;
+
+  /// 指定成片宽度（像素）；为空时保持相机结果的 4 倍预览宽度。
+  final int? targetOutputWidth;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -58,7 +73,14 @@ class _ResultScreenState extends State<ResultScreen> {
     if (_cachedBytes != null) return _cachedBytes;
     final renderObject = _boundaryKey.currentContext?.findRenderObject();
     if (renderObject is! RenderRepaintBoundary) return null;
-    final image = await renderObject.toImage(pixelRatio: 4);
+    var pixelRatio = 4.0;
+    final targetWidth = widget.targetOutputWidth;
+    if (targetWidth != null && renderObject.size.width > 0) {
+      pixelRatio = (targetWidth / renderObject.size.width)
+          .clamp(1.0, 8.0)
+          .toDouble();
+    }
+    final image = await renderObject.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     final bytes = data?.buffer.asUint8List();
@@ -157,7 +179,7 @@ class _ResultScreenState extends State<ResultScreen> {
       child: Column(
         children: [
           AppTopBar(
-            title: '拍摄结果',
+            title: widget.title,
             onBack: _goBack,
             trailing: AppIconButton(
               key: _shareButtonKey,
@@ -218,7 +240,7 @@ class _ResultScreenState extends State<ResultScreen> {
                             ),
                             SizedBox(height: 3),
                             Text(
-                              '按下快门时的时间、坐标、精度和地址已写入照片，不再随定位刷新改变。',
+                              '水印中的时间、坐标、精度和地址已写入照片，不再随定位刷新改变。',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.muted,
@@ -326,7 +348,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   SizedBox(
                     width: 116,
                     child: AppButton(
-                      label: '重新拍摄',
+                      label: widget.retakeLabel,
                       ghost: true,
                       block: true,
                       onPressed: _retake,

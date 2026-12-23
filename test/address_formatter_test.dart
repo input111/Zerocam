@@ -79,6 +79,21 @@ void main() {
     expect(address, '钧州大道1号禹州市许昌市河南省');
   });
 
+  test('系统地址末尾的 Open Location Code 会被移除', () {
+    final address = formatPlacemarkAddress(
+      const Placemark(
+        name: '5F4Q+25H',
+        street: '河南省许昌市禹州市5F4Q+25H',
+        country: '中国',
+        administrativeArea: '河南省',
+        locality: '许昌市',
+        subLocality: '禹州市',
+      ),
+    );
+
+    expect(address, '河南省许昌市禹州市');
+  });
+
   test('Photon 备用地址按省市区街道门牌整理', () {
     final address = formatPhotonAddress({
       'state': '河南省',

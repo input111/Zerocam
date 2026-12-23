@@ -10,6 +10,7 @@ import '../models/video_capture.dart';
 import '../models/watermark_data.dart';
 import '../navigation/route_observer.dart';
 import '../services/app_controller.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_toast.dart';
@@ -377,7 +378,7 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
                   label: '切换水印模板',
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _openTemplates,
+                    onTap: HapticService.wrap(_openTemplates),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Row(
@@ -545,7 +546,7 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
         label: '查看定位与时间',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _openPrecision,
+          onTap: HapticService.wrap(_openPrecision),
           child: SizedBox(
             height: 44,
             child: Row(
@@ -750,7 +751,7 @@ class _StatusPill extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
@@ -821,7 +822,7 @@ class _ShutterButton extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: busy ? null : onTap,
+        onTap: busy ? null : HapticService.wrap(onTap),
         child: Container(
           width: 76,
           height: 76,
@@ -893,7 +894,7 @@ class _ModeTab extends StatelessWidget {
       label: '切换到$label',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: Container(
           height: 32,
           constraints: const BoxConstraints(minWidth: 48),
@@ -939,7 +940,7 @@ class _SideControl extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: SizedBox(
           width: 64,
           child: Column(

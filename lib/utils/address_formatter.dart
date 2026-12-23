@@ -54,7 +54,20 @@ String formatPlacemarkAddress(Placemark placemark) {
     add(placemark.postalCode);
   }
 
-  return composed.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return stripPlusCode(composed.replaceAll(RegExp(r'\s+'), ' ').trim());
+}
+
+/// 某些系统的反向地理编码会返回 Open Location Code（例如 5F4Q+25H）。
+/// 它不是可读地址，放在水印里会显得莫名其妙；仅移除地址末尾的 plus code。
+String stripPlusCode(String value) {
+  return value
+      .replaceAll(
+        RegExp(
+          r'\s*[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\s*$',
+        ),
+        '',
+      )
+      .trim();
 }
 
 String _cleanStreet(
@@ -143,7 +156,7 @@ String formatNominatimAddress(
     }).toList();
     composed = filtered.join('');
   }
-  return composed.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return stripPlusCode(composed.replaceAll(RegExp(r'\s+'), ' ').trim());
 }
 
 /// Photon（OSM 数据，免费公共实例）的备用地址整理。
@@ -194,5 +207,5 @@ String formatPhotonAddress(
   }
   add(pick(['name']));
   if (composed.isEmpty) add(fallbackName ?? '');
-  return composed.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return stripPlusCode(composed.replaceAll(RegExp(r'\s+'), ' ').trim());
 }

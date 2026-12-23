@@ -17,6 +17,7 @@ class StorageService {
   static const String _templateContentKey = 'zerocam.templateContent.v1';
   static const String _officialDefaultSeededKey =
       'zerocam.officialDefaultSeeded.v1';
+  static const String _hapticEnabledKey = 'zerocam.hapticEnabled.v1';
 
   ActiveTemplate loadActive() {
     final raw = _prefs.getString(_activeKey);
@@ -71,6 +72,26 @@ class StorageService {
     return _prefs.setBool(_advancedEnabledKey, value);
   }
 
+  static const Set<String> _legacySampleProjects = {
+    '文三路数字产业园改造项目',
+    '杭州 · 文三路办公点',
+    '城西仓储中心 · 3 号库',
+    '客户 / 云栖科技',
+    '湖滨店 · 秋季陈列',
+    '云栖公寓 · 2 单元 602',
+  };
+
+  static const Set<String> _legacySampleRemarks = {
+    'A 座 3F 消防管道复查',
+    '消防通道正常',
+    '第 3 次拜访',
+    '陈列检查完成',
+    '水电与门窗验收通过',
+    '占道情况记录',
+  };
+
+  static const Set<String> _legacySampleWeather = {'多云 9°C', '晴'};
+
   Map<String, TemplateContent> loadTemplateContents() {
     final raw = _prefs.getString(_templateContentKey);
     if (raw == null || raw.isEmpty) return {};
@@ -82,8 +103,22 @@ class StorageService {
         final key = entry.key;
         final value = entry.value;
         if (key is String && value is Map) {
-          result[key] = TemplateContent.fromJson(
+          final stored = TemplateContent.fromJson(
             Map<String, dynamic>.from(value),
+          );
+          final defaults = TemplateContent.fromDefinition(templateById(key));
+          // 旧模板曾把示例地点/项目写进默认内容。升级时只替换已知的旧样例值，
+          // 用户自己输入的其他文字原样保留。
+          result[key] = TemplateContent(
+            project: _legacySampleProjects.contains(stored.project)
+                ? defaults.project
+                : stored.project,
+            remark: _legacySampleRemarks.contains(stored.remark)
+                ? defaults.remark
+                : stored.remark,
+            weather: _legacySampleWeather.contains(stored.weather)
+                ? defaults.weather
+                : stored.weather,
           );
         }
       }
@@ -99,6 +134,14 @@ class StorageService {
 
   Future<void> saveOfficialDefaultSeeded(bool value) {
     return _prefs.setBool(_officialDefaultSeededKey, value);
+  }
+
+  bool loadHapticEnabled() {
+    return _prefs.getBool(_hapticEnabledKey) ?? true;
+  }
+
+  Future<void> saveHapticEnabled(bool value) {
+    return _prefs.setBool(_hapticEnabledKey, value);
   }
 
   Future<void> saveTemplateContents(Map<String, TemplateContent> contents) {

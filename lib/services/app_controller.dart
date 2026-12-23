@@ -17,6 +17,7 @@ import '../models/shot_overrides.dart';
 import '../models/watermark_data.dart';
 import '../utils/address_formatter.dart';
 import '../utils/formatters.dart';
+import 'haptic_service.dart';
 import 'sntp_client.dart';
 import 'storage_service.dart';
 
@@ -28,7 +29,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       addressExtra = storage.loadAddressExtra(),
       lastCapture = storage.loadLastCapture(),
       advancedEnabled = storage.loadAdvancedEnabled(),
+      hapticEnabled = storage.loadHapticEnabled(),
       _templateContent = storage.loadTemplateContents() {
+    HapticService.enabled = hapticEnabled;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -39,6 +42,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String addressExtra;
   CaptureSnapshot? lastCapture;
   bool advancedEnabled;
+  bool hapticEnabled;
   ShotOverrides shotOverrides = ShotOverrides();
 
   static const MethodChannel _locationMethod = MethodChannel(
@@ -318,9 +322,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// 1.1.0 起默认模板改为“零点相机官方”。老用户如果还停留在旧的
-  /// ⚪道经纬度 默认模板，首次升级时切到官方模板；已经主动选过其他模板的保持不变。
+  /// 1.3.0 起官方模板名称简化为“零点相机”。保留老的
+  /// ⚪道经纬度 → 官方模板迁移逻辑；已主动选择其他模板的保持不变。
   Future<void> ensureOfficialDefaultTemplate() async {
+    if (active.templateId == 'official' && active.name == '零点相机官方') {
+      active = active.copyWith(name: '零点相机');
+      await _storage.saveActive(active);
+      notifyListeners();
+    }
     if (_storage.loadOfficialDefaultSeeded()) return;
     if (active.templateId == 'yuandao') {
       active = defaultActiveTemplate();
@@ -1152,7 +1161,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           .timeout(const Duration(seconds: 3));
       request.headers.set(
         HttpHeaders.userAgentHeader,
-        'ZerocamFreeCamera/1.2.0 (https://github.com/input111/Zerocam)',
+        'ZerocamFreeCamera/1.3.0 (https://github.com/input111/Zerocam)',
       );
       request.headers.set(HttpHeaders.acceptLanguageHeader, 'zh-CN,zh;q=0.9');
       final response = await request.close().timeout(
@@ -1250,6 +1259,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     await _storage.saveAdvancedEnabled(value);
     notifyListeners();
+  }
+
+  Future<void> setHapticEnabled(bool value) async {
+    if (hapticEnabled == value) return;
+    hapticEnabled = value;
+    HapticService.enabled = value;
+    await _storage.saveHapticEnabled(value);
+    notifyListeners();
+    if (value) {
+      // 开启时演示一次触感，让用户在“我的”页面确认效果。
+      HapticService.tap();
+    }
   }
 
   void clearShotOverrides() {

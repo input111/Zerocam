@@ -8,11 +8,13 @@ import 'screens/advanced_screen.dart';
 import 'screens/boot_screen.dart';
 import 'screens/camera_screen.dart';
 import 'screens/editor_screen.dart';
+import 'screens/media_watermark_screen.dart';
 import 'screens/mine_screen.dart';
 import 'screens/precision_screen.dart';
 import 'screens/result_screen.dart';
 import 'screens/templates_screen.dart';
 import 'screens/video_result_screen.dart';
+import 'screens/watermark_edit_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_toast.dart';
 
@@ -35,6 +37,11 @@ class ZeroCamApp extends StatelessWidget {
         '/mine': (_) => const MineScreen(),
         '/precision': (_) => const PrecisionScreen(),
         '/advanced': (_) => const AdvancedScreen(),
+        '/watermark-edit': (_) => const WatermarkEditScreen(),
+        '/image-watermark': (_) =>
+            const MediaWatermarkScreen(kind: MediaWatermarkKind.image),
+        '/video-watermark': (_) =>
+            const MediaWatermarkScreen(kind: MediaWatermarkKind.video),
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {

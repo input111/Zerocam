@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 按钮触感反馈：优先使用 X 轴线性马达的 LRA click primitive。 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 仅用于系统 Geocoder 失败时的免费 OSM Nominatim 地址备用解析；定位本身不依赖网络。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

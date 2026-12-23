@@ -25,55 +25,74 @@ class _PreviewSpec {
 }
 
 const Map<String, _PreviewSpec> _specs = {
+  'official': _PreviewSpec(big: '时间', rows: ['项目 · 现场', '地址 · 经纬度', '精度 · 备注']),
   'yuandao': _PreviewSpec(
     scene: '现场拍照',
-    ydRows: [
-      '经度：120.128331',
-      '纬度：30.276142',
-      '地址：文三路 478 号',
-      '时间：2026-12-22 09:41:07',
-    ],
+    ydRows: ['经度：—', '纬度：—', '地址：—', '时间：—'],
   ),
   'engineering': _PreviewSpec(
     title: '工程巡检',
-    big: '09:41',
-    rows: ['12.22 周二 · 文三路 478 号', 'N 30.2761° E 120.1283°'],
+    big: '时间',
+    rows: ['项目 · 现场', '经纬度信息'],
   ),
   'attendance': _PreviewSpec(
     title: '到岗打卡',
-    big: '09:41',
-    rows: ['2026.12.22 周二', '文三路 478 号'],
+    big: '时间',
+    rows: ['日期 · 时间', '地址信息'],
   ),
   'evidence': _PreviewSpec(
     title: '现场取证',
-    big: '09:41:07',
-    rows: ['2026.12.22 周二', 'N 30.2761° E 120.1283°'],
+    big: '时间',
+    rows: ['日期 · 时间', '经纬度信息'],
   ),
   'patrol': _PreviewSpec(
     title: '安全巡查',
-    big: '正常',
+    big: '记录',
     accent: true,
-    rows: ['09:41 · 城西仓储中心', '消防通道正常'],
+    rows: ['项目 · 时间', '备注信息'],
   ),
-  'visit': _PreviewSpec(
-    title: '外勤拜访',
-    big: '09:41',
-    rows: ['客户 云栖科技', '文三路 478 号'],
-  ),
+  'visit': _PreviewSpec(title: '外勤拜访', big: '时间', rows: ['客户 · 项目', '地址信息']),
   'store': _PreviewSpec(
     title: '门店陈列',
-    big: '已完成',
+    big: '记录',
     accent: true,
-    rows: ['湖滨店 · 秋季陈列', '2026.12.22 09:41'],
+    rows: ['项目 · 时间', '备注信息'],
     right: true,
   ),
   'acceptance': _PreviewSpec(
     title: '交付验收',
-    big: '通过',
+    big: '记录',
     accent: true,
-    rows: ['云栖公寓 2 单元 602', '2026.12.22 09:41'],
+    rows: ['项目 · 现场', '时间信息'],
   ),
-  'daily': _PreviewSpec(big: '12.22', rows: ['周二 · 多云 9°C', '杭州 · 文三路']),
+  'daily': _PreviewSpec(big: '日期', rows: ['时间 · 天气', '地址信息']),
+  'construction': _PreviewSpec(
+    title: '施工记录',
+    big: '时间',
+    rows: ['项目 · 现场', '经纬度信息'],
+  ),
+  'warehouse': _PreviewSpec(
+    title: '仓储盘点',
+    big: '记录',
+    rows: ['项目 · 时间', '备注信息'],
+  ),
+  'meeting': _PreviewSpec(title: '会议记录', big: '时间', rows: ['项目 · 时间', '备注信息']),
+  'location': _PreviewSpec(
+    title: '位置打卡',
+    big: '时间',
+    rows: ['日期 · 时间', '经纬度信息'],
+  ),
+  'quality': _PreviewSpec(
+    title: '质量巡检',
+    big: '记录',
+    accent: true,
+    rows: ['项目 · 时间', '经纬度信息'],
+  ),
+  'lifestyle': _PreviewSpec(
+    title: '生活随拍',
+    big: '日期',
+    rows: ['时间 · 天气', '地址信息'],
+  ),
 };
 
 /// 模板库卡片里的纯文字水印预览。

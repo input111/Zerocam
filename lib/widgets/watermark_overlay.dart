@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/app_template.dart';
 import '../models/watermark_data.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 
@@ -84,7 +85,7 @@ class WatermarkOverlay extends StatelessWidget {
           bottom: 14,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onTap,
+            onTap: HapticService.wrap(onTap),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,8 +106,8 @@ class WatermarkOverlay extends StatelessWidget {
                       child: Text.rich(
                         TextSpan(
                           children: [
-                            // “零点相机官方”这类模板名已经带品牌，不再重复显示
-                            // “零点相机 / 零点相机官方”。
+                            // “零点相机”这类模板名已经带品牌，不再重复显示
+                            // “零点相机 / 零点相机”。
                             if (!data.templateName.startsWith('零点相机')) ...[
                               TextSpan(
                                 text: '零点相机',
@@ -258,7 +259,7 @@ class WatermarkOverlay extends StatelessWidget {
             alignment: const Alignment(0, -0.06),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onTap,
+              onTap: HapticService.wrap(onTap),
               child: Text(
                 data.project,
                 style: TextStyle(
@@ -285,7 +286,7 @@ class WatermarkOverlay extends StatelessWidget {
             bottom: 14,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onTap,
+              onTap: HapticService.wrap(onTap),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 
 /// 页面骨架：SystemUi 安全区、手机宽度约束、统一底色。
@@ -48,7 +49,7 @@ class AppIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
-      onPressed: onPressed,
+      onPressed: HapticService.wrap(onPressed),
       icon: Icon(icon, size: 22),
       color: color,
       style: IconButton.styleFrom(
@@ -185,17 +186,10 @@ class AppButton extends StatelessWidget {
       ],
     );
 
+    final wrapped = loading ? null : HapticService.wrap(onPressed);
     final button = ghost
-        ? OutlinedButton(
-            onPressed: loading ? null : onPressed,
-            style: style,
-            child: child,
-          )
-        : FilledButton(
-            onPressed: loading ? null : onPressed,
-            style: style,
-            child: child,
-          );
+        ? OutlinedButton(onPressed: wrapped, style: style, child: child)
+        : FilledButton(onPressed: wrapped, style: style, child: child);
 
     return SizedBox(
       width: block ? double.infinity : null,
@@ -226,7 +220,9 @@ class AppSwitch extends StatelessWidget {
       label: semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onChanged == null ? null : () => onChanged!(!value),
+        onTap: onChanged == null
+            ? null
+            : HapticService.wrap(() => onChanged!(!value)),
         child: SizedBox(
           width: 48,
           height: 44,
@@ -372,7 +368,7 @@ class _AppTabItem extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

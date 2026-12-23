@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../models/app_template.dart';
 import '../models/watermark_data.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/common.dart';
@@ -84,7 +85,7 @@ class _EditorScreenState extends State<EditorScreen> {
       hint: switch (key) {
         FieldKey.project => isYuanDao ? '填写现场标签' : '填写项目名称',
         FieldKey.remark => '填写现场备注',
-        FieldKey.weather => '例如：多云 9°C',
+        FieldKey.weather => '例如：晴 / 多云',
         _ => '',
       },
       description: '这段文字会随模板保存，并写入照片和录像的水印。',
@@ -477,7 +478,7 @@ class _FieldRow extends StatelessWidget {
                           '编辑$label${subtitle == null || subtitle!.isEmpty ? '' : '，当前$subtitle'}',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: onEdit,
+                        onTap: HapticService.wrap(onEdit),
                         child: Row(
                           children: [
                             Expanded(child: left),

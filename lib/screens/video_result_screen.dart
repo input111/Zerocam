@@ -15,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/video_capture.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_toast.dart';
@@ -24,9 +25,20 @@ import '../widgets/watermark_overlay.dart';
 /// 带水印录像的处理与结果页：先把当前水印层渲染成透明 PNG，
 /// 再用 FFmpeg 烧录到视频里，最后提供播放、保存相册和分享。
 class VideoResultScreen extends StatefulWidget {
-  const VideoResultScreen({super.key, required this.request});
+  const VideoResultScreen({
+    super.key,
+    required this.request,
+    this.title = '录像结果',
+    this.retakeLabel = '重新拍摄',
+    this.deleteRawAfter = true,
+  });
 
   final VideoCaptureRequest request;
+  final String title;
+  final String retakeLabel;
+
+  /// 相机拍摄的临时原始录像可在合成后删除；从相册导入的裁剪副本需要保留以便重新生成。
+  final bool deleteRawAfter;
 
   @override
   State<VideoResultScreen> createState() => _VideoResultScreenState();
@@ -134,7 +146,9 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         _rawController = null;
       });
       await oldRaw?.dispose();
-      await _safeDelete(File(widget.request.rawVideoPath));
+      if (widget.deleteRawAfter) {
+        await _safeDelete(File(widget.request.rawVideoPath));
+      }
       await _safeDelete(overlayFile);
     } catch (_) {
       if (overlayFile != null) await _safeDelete(overlayFile);
@@ -325,7 +339,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
       child: Column(
         children: [
           AppTopBar(
-            title: '录像结果',
+            title: widget.title,
             onBack: _leave,
             trailing: done
                 ? AppIconButton(
@@ -395,7 +409,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  '开始录像时的时间、坐标、精度和地址已写入视频，不再随定位刷新改变。',
+                  '水印中的时间、坐标、精度和地址已写入视频，不再随定位刷新改变。',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.muted,
@@ -587,7 +601,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
               SizedBox(
                 width: 116,
                 child: AppButton(
-                  label: '重新拍摄',
+                  label: widget.retakeLabel,
                   ghost: true,
                   block: true,
                   onPressed: _leave,
@@ -606,7 +620,11 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-          child: AppButton(label: '重新拍摄', block: true, onPressed: _leave),
+          child: AppButton(
+            label: widget.retakeLabel,
+            block: true,
+            onPressed: _leave,
+          ),
         ),
       );
     }
@@ -635,7 +653,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
               ),
             ),
             TextButton(
-              onPressed: _leave,
+              onPressed: HapticService.wrap(_leave),
               child: const Text(
                 '返回',
                 style: TextStyle(fontSize: 12, color: AppColors.text),
@@ -675,13 +693,13 @@ class _VideoPlayerCard extends StatelessWidget {
                 VideoPlayer(controller),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () {
+                  onTap: HapticService.wrap(() {
                     if (value.isPlaying) {
                       controller.pause();
                     } else {
                       controller.play();
                     }
-                  },
+                  }),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [

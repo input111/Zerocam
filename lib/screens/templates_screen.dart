@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../models/app_template.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/template_preview.dart';
@@ -236,7 +237,7 @@ class _CustomLink extends StatelessWidget {
       label: '自定义水印',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: SizedBox(
           height: 44,
           child: Padding(
@@ -314,7 +315,7 @@ class _CategoryButton extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: Container(
           height: 44,
           constraints: const BoxConstraints(minWidth: 44),
@@ -360,7 +361,7 @@ class _TemplateCard extends StatelessWidget {
       label: '编辑模板 ${template.name}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: HapticService.wrap(onTap),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

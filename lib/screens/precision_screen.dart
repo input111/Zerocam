@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
+import '../services/haptic_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_toast.dart';
@@ -294,7 +295,7 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                         width: 64,
                         height: 48,
                         child: OutlinedButton(
-                          onPressed: _saveAddress,
+                          onPressed: HapticService.wrap(_saveAddress),
                           style: OutlinedButton.styleFrom(
                             padding: EdgeInsets.zero,
                             foregroundColor: AppColors.text,
