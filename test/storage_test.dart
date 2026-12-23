@@ -45,15 +45,10 @@ void main() {
   test('模板名称和字段可以持久化并恢复', () async {
     final prefs = await SharedPreferences.getInstance();
     final storage = StorageService(prefs);
-    final fields = fieldsOf('engineering')
-      ..[FieldKey.weather] = true;
+    final fields = fieldsOf('engineering')..[FieldKey.weather] = true;
 
     await storage.saveActive(
-      ActiveTemplate(
-        templateId: 'engineering',
-        name: '项目日检',
-        fields: fields,
-      ),
+      ActiveTemplate(templateId: 'engineering', name: '项目日检', fields: fields),
     );
 
     final restored = storage.loadActive();

@@ -55,7 +55,10 @@ class WatermarkOverlay extends StatelessWidget {
     }
     if (fields[FieldKey.altitude] == true) {
       metaChildren.add(
-        Text('海拔 ${formatAltitude(data.altitude)}', style: _metaStyle(metaSize)),
+        Text(
+          '海拔 ${formatAltitude(data.altitude)}',
+          style: _metaStyle(metaSize),
+        ),
       );
     }
     if (fields[FieldKey.accuracy] == true) {
@@ -87,115 +90,109 @@ class WatermarkOverlay extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 2,
-                    height: 13,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(1),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 2,
+                      height: 13,
+                      decoration: BoxDecoration(
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          // “零点相机官方”这类模板名已经带品牌，不再重复显示
-                          // “零点相机 / 零点相机官方”。
-                          if (!data.templateName.startsWith('零点相机')) ...[
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            // “零点相机官方”这类模板名已经带品牌，不再重复显示
+                            // “零点相机 / 零点相机官方”。
+                            if (!data.templateName.startsWith('零点相机')) ...[
+                              TextSpan(
+                                text: '零点相机',
+                                style: _kickerStyle(narrow),
+                              ),
+                              TextSpan(
+                                text: ' / ',
+                                style: _kickerStyle(narrow, opacity: 0.45),
+                              ),
+                            ],
                             TextSpan(
-                              text: '零点相机',
+                              text: data.templateName,
                               style: _kickerStyle(narrow),
                             ),
-                            TextSpan(
-                              text: ' / ',
-                              style: _kickerStyle(narrow, opacity: 0.45),
-                            ),
                           ],
-                          TextSpan(
-                            text: data.templateName,
-                            style: _kickerStyle(narrow),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              if (fields[FieldKey.time] == true) ...[
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      formatClock(data.time),
-                      style: TextStyle(
-                        fontSize: timeSize,
-                        height: 1,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.6,
-                        color: Colors.white,
-                        shadows: _wmShadows,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      '${formatDateDots(data.time)} ${weekdayZh(data.time)}',
-                      style: TextStyle(
-                        fontSize: dateSize,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
-                        shadows: _wmSoftShadows,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
-              ],
-              if (fields[FieldKey.project] == true && data.project.isNotEmpty) ...[
-                const SizedBox(height: 7),
-                Text(
-                  data.project,
-                  style: TextStyle(
-                    fontSize: narrow ? 12 : 13,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                    color: Colors.white,
-                    shadows: _wmShadows,
+                if (fields[FieldKey.time] == true) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        formatClock(data.time),
+                        style: TextStyle(
+                          fontSize: timeSize,
+                          height: 1,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.6,
+                          color: Colors.white,
+                          shadows: _wmShadows,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${formatDateDots(data.time)} ${weekdayZh(data.time)}',
+                        style: TextStyle(
+                          fontSize: dateSize,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                          shadows: _wmSoftShadows,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-              if (fields[FieldKey.address] == true && data.address.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  data.address,
-                  style: TextStyle(
-                    fontSize: narrow ? 11 : 12,
-                    height: 1.45,
-                    color: Colors.white.withValues(alpha: 0.92),
-                    shadows: _wmSoftShadows,
+                ],
+                if (fields[FieldKey.project] == true &&
+                    data.project.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Text(
+                    data.project,
+                    style: TextStyle(
+                      fontSize: narrow ? 12 : 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                      color: Colors.white,
+                      shadows: _wmShadows,
+                    ),
                   ),
-                ),
-              ],
-              if (metaChildren.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 3,
-                  children: metaChildren,
-                ),
-              ],
+                ],
+                if (fields[FieldKey.address] == true &&
+                    data.address.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    data.address,
+                    style: TextStyle(
+                      fontSize: narrow ? 11 : 12,
+                      height: 1.45,
+                      color: Colors.white.withValues(alpha: 0.92),
+                      shadows: _wmSoftShadows,
+                    ),
+                  ),
+                ],
+                if (metaChildren.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 12, runSpacing: 3, children: metaChildren),
+                ],
                 if (footChildren.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 3,
-                    children: footChildren,
-                  ),
+                  Wrap(spacing: 12, runSpacing: 3, children: footChildren),
                 ],
               ],
             ),
@@ -216,10 +213,7 @@ class WatermarkOverlay extends StatelessWidget {
         Text.rich(
           TextSpan(
             children: [
-              TextSpan(
-                text: label,
-                style: _ydLineStyle(lineSize),
-              ),
+              TextSpan(text: label, style: _ydLineStyle(lineSize)),
               TextSpan(
                 text: value,
                 style: _ydLineStyle(lineSize, weight: FontWeight.w500),

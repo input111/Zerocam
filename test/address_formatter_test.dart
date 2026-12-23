@@ -47,10 +47,49 @@ void main() {
       ),
     );
 
-    expect(address, 'California Mountain View 1600 Amphitheatre Pkwy Googleplex');
+    expect(
+      address,
+      'California Mountain View 1600 Amphitheatre Pkwy Googleplex',
+    );
   });
 
   test('没有地址字段时返回空串', () {
     expect(formatPlacemarkAddress(const Placemark()), '');
+  });
+
+  test('OSM 备用地址按省市区道路门牌整理', () {
+    final address = formatNominatimAddress({
+      'state': '河南省',
+      'city': '许昌市',
+      'county': '禹州市',
+      'suburb': '钧台街道',
+      'road': '钧州大道',
+      'house_number': '1号',
+    }, '钧州大道1号, 禹州市, 许昌市, 河南省, 中国');
+
+    expect(address, '河南省许昌市禹州市钧台街道钧州大道1号');
+  });
+
+  test('OSM 没有结构化地址时退回 display_name 并去除国家和邮编', () {
+    final address = formatNominatimAddress(
+      {},
+      '钧州大道1号, 禹州市, 许昌市, 河南省, 中国, 461670',
+    );
+
+    expect(address, '钧州大道1号禹州市许昌市河南省');
+  });
+
+  test('Photon 备用地址按省市区街道门牌整理', () {
+    final address = formatPhotonAddress({
+      'state': '河南省',
+      'city': '许昌市',
+      'county': '禹州市',
+      'district': '钧台街道',
+      'street': '钧州大道',
+      'housenumber': '1号',
+      'name': '钧州大道1号',
+    });
+
+    expect(address, '河南省许昌市禹州市钧台街道钧州大道1号');
   });
 }

@@ -8,9 +8,9 @@ import 'package:zerocam_app/services/storage_service.dart';
 import 'package:zerocam_app/theme/app_theme.dart';
 
 class _BootFakeController extends AppController {
-  _BootFakeController(super.storage);
+  _BootFakeController(super.storage, {this.cachedOnly = false});
 
-  bool _fast = false;
+  final bool cachedOnly;
 
   @override
   Future<void> initialize() async {}
@@ -19,16 +19,13 @@ class _BootFakeController extends AppController {
   bool get initializing => false;
 
   @override
-  bool get locationReady => false;
+  bool get locationReady => cachedOnly;
 
   @override
-  bool get highAccuracy => !_fast;
+  bool get locationUsingCache => cachedOnly;
 
   @override
-  Future<void> setHighAccuracy(bool value) async {
-    _fast = !value;
-    notifyListeners();
-  }
+  bool get timeCalibrated => false;
 
   @override
   bool get allReady => false;
@@ -52,7 +49,7 @@ class _BootFakeController extends AppController {
   String? get addressError => null;
 
   @override
-  double? get accuracy => null;
+  double? get accuracy => cachedOnly ? 25 : null;
 
   @override
   double? get timeOffsetSeconds => null;
@@ -61,10 +58,16 @@ class _BootFakeController extends AppController {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('启动页在定位等待时提供快速定位入口', (tester) async {
+  Future<_BootFakeController> pumpBoot(
+    WidgetTester tester, {
+    bool cachedOnly = false,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final controller = _BootFakeController(StorageService(preferences));
+    final controller = _BootFakeController(
+      StorageService(preferences),
+      cachedOnly: cachedOnly,
+    );
     addTearDown(controller.dispose);
 
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -73,25 +76,29 @@ void main() {
     await tester.pumpWidget(
       AppScope(
         controller: controller,
-        child: MaterialApp(
-          theme: buildAppTheme(),
-          home: const BootScreen(),
-        ),
+        child: MaterialApp(theme: buildAppTheme(), home: const BootScreen()),
       ),
     );
     await tester.pump();
+    return controller;
+  }
 
-    expect(find.textContaining('高精度搜星'), findsOneWidget);
-    final fastButton = find.widgetWithText(TextButton, '快速定位');
-    expect(fastButton, findsOneWidget);
+  testWidgets('启动页自动显示多源定位，不要求手动点击快速定位', (tester) async {
+    await pumpBoot(tester);
 
-    await tester.tap(fastButton);
-    await tester.pump();
-
-    expect(find.textContaining('已切换快速定位'), findsOneWidget);
-    expect(find.textContaining('高精度搜星'), findsNothing);
+    expect(find.text('多源定位'), findsOneWidget);
+    expect(find.textContaining('已自动并行'), findsOneWidget);
     expect(find.widgetWithText(TextButton, '快速定位'), findsNothing);
-    expect(find.text('快速定位'), findsWidgets);
+    expect(find.textContaining('快速定位'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('缓存定位只显示坐标，不冒充实时，也不完成时间校准', (tester) async {
+    await pumpBoot(tester, cachedOnly: true);
+
+    expect(find.textContaining('缓存 · ±25 m'), findsOneWidget);
+    expect(find.text('等待实时定位'), findsOneWidget);
+    expect(find.textContaining('偏差'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -239,8 +239,7 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
       final duration = startedAt == null
           ? Duration.zero
           : DateTime.now().difference(startedAt);
-      final snapshot =
-          draft ?? controller.buildCaptureSnapshot(imagePath: '');
+      final snapshot = draft ?? controller.buildCaptureSnapshot(imagePath: '');
       if (!mounted) return;
       setState(() {
         _recording = false;
@@ -300,7 +299,9 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
 
   void _openTemplates() {
     if (_blockIfRecording()) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/templates', (route) => false);
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil('/templates', (route) => false);
   }
 
   void _openLast(AppController controller) {
@@ -428,14 +429,19 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
     WatermarkData liveData,
   ) {
     final camera = controller.cameraController;
+    final accuracy = controller.accuracy;
     final locationLabel = controller.locationReady
-        ? '${controller.highAccuracy ? '高精度定位' : '定位'} ${formatAccuracy(controller.accuracy)}'
+        ? controller.locationUsingCache
+              ? '缓存定位 ${formatAccuracy(accuracy)}'
+              : '${accuracy != null && accuracy <= 20 ? '高精度定位' : '定位'} '
+                    '${formatAccuracy(accuracy)}'
         : controller.locationError != null
-            ? '定位未就绪'
-            : '正在定位…';
+        ? '定位未就绪'
+        : '正在定位…';
 
-    final overlayData =
-        _recording && _videoDraft != null ? _videoDraft!.watermark : liveData;
+    final overlayData = _recording && _videoDraft != null
+        ? _videoDraft!.watermark
+        : liveData;
 
     return Container(
       decoration: BoxDecoration(
@@ -571,7 +577,10 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ),
                 const Icon(
@@ -607,7 +616,10 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
     );
   }
 
-  Widget _buildShutterRow(AppController controller, TemplateDefinition template) {
+  Widget _buildShutterRow(
+    AppController controller,
+    TemplateDefinition template,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(40, 4, 40, 8),
       child: Row(
@@ -684,11 +696,7 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
         ),
       );
     }
-    return Image.asset(
-      template.photoAsset,
-      fit: BoxFit.cover,
-      cacheWidth: 160,
-    );
+    return Image.asset(template.photoAsset, fit: BoxFit.cover, cacheWidth: 160);
   }
 }
 
@@ -761,7 +769,10 @@ class _StatusPill extends StatelessWidget {
                     color: dot,
                     shape: BoxShape.circle,
                     boxShadow: [
-                      BoxShadow(color: dot.withValues(alpha: 0.2), spreadRadius: 3),
+                      BoxShadow(
+                        color: dot.withValues(alpha: 0.2),
+                        spreadRadius: 3,
+                      ),
                     ],
                   ),
                 ),
@@ -803,9 +814,7 @@ class _ShutterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = videoMode
-        ? (recording ? '停止录像' : '开始录像')
-        : '拍照';
+    final label = videoMode ? (recording ? '停止录像' : '开始录像') : '拍照';
     final accent = videoMode ? AppColors.danger : AppColors.text;
     return Semantics(
       button: true,
@@ -833,31 +842,31 @@ class _ShutterButton extends StatelessWidget {
                     ),
                   )
                 : videoMode
-                    ? (recording
-                        ? Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: AppColors.danger,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          )
-                        : Container(
-                            width: 58,
-                            height: 58,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.danger,
-                            ),
-                          ))
-                    : Container(
-                        width: 58,
-                        height: 58,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.text,
-                        ),
-                      ),
+                ? (recording
+                      ? Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: AppColors.danger,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        )
+                      : Container(
+                          width: 58,
+                          height: 58,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.danger,
+                          ),
+                        ))
+                : Container(
+                    width: 58,
+                    height: 58,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.text,
+                    ),
+                  ),
           ),
         ),
       ),

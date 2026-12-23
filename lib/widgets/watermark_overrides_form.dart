@@ -79,11 +79,21 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
   }
 
   void _attachListeners() {
-    _title.addListener(() => _onString(_title.text, (o) => o.templateName = _title.text));
-    _project.addListener(() => _onString(_project.text, (o) => o.project = _project.text));
-    _address.addListener(() => _onString(_address.text, (o) => o.address = _address.text));
-    _weather.addListener(() => _onString(_weather.text, (o) => o.weather = _weather.text));
-    _remark.addListener(() => _onString(_remark.text, (o) => o.remark = _remark.text));
+    _title.addListener(
+      () => _onString(_title.text, (o) => o.templateName = _title.text),
+    );
+    _project.addListener(
+      () => _onString(_project.text, (o) => o.project = _project.text),
+    );
+    _address.addListener(
+      () => _onString(_address.text, (o) => o.address = _address.text),
+    );
+    _weather.addListener(
+      () => _onString(_weather.text, (o) => o.weather = _weather.text),
+    );
+    _remark.addListener(
+      () => _onString(_remark.text, (o) => o.remark = _remark.text),
+    );
     _time.addListener(_onTime);
     _latitude.addListener(_onLatitude);
     _longitude.addListener(_onLongitude);
@@ -247,7 +257,8 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
     _syncing = false;
   }
 
-  String _fixed6(double? value) => value == null ? '' : value.toStringAsFixed(6);
+  String _fixed6(double? value) =>
+      value == null ? '' : value.toStringAsFixed(6);
 
   String _offsetText(double? effective, double? base) {
     if (effective == null || base == null) return '';
@@ -286,7 +297,11 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
               '开启水印编辑后，下面的字段才可以修改。',
-              style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.muted,
+                height: 1.5,
+              ),
             ),
           ),
         _sectionTitle('水印文字'),
@@ -354,7 +369,11 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             locationText,
-            style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.muted,
+              height: 1.5,
+            ),
           ),
         ),
         AppCard(
@@ -423,7 +442,11 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
                 padding: EdgeInsets.only(top: 4, bottom: 12),
                 child: Text(
                   '偏差相对打开编辑页时的真实定位计算，可正可负。',
-                  style: TextStyle(fontSize: 11, color: AppColors.faint, height: 1.5),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.faint,
+                    height: 1.5,
+                  ),
                 ),
               ),
               Row(
@@ -469,8 +492,10 @@ class WatermarkOverridesFormState extends State<WatermarkOverridesForm> {
     );
   }
 
-  static const TextInputType _numberKeyboard =
-      TextInputType.numberWithOptions(decimal: true, signed: true);
+  static const TextInputType _numberKeyboard = TextInputType.numberWithOptions(
+    decimal: true,
+    signed: true,
+  );
   static final List<TextInputFormatter> _numberFormatters = [
     FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-+]')),
   ];

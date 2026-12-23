@@ -132,10 +132,9 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
       );
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        '/camera',
-        (route) => false,
-      );
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil('/camera', (route) => false);
       showAppToast('已应用「$name」');
     } catch (_) {
       if (mounted) {
@@ -175,17 +174,17 @@ class _EditorScreenState extends State<EditorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _PreviewPhoto(
-                    template: _template,
-                    data: previewData,
-                  ),
+                  _PreviewPhoto(template: _template, data: previewData),
                   const SizedBox(height: 18),
                   Row(
                     children: const [
                       Expanded(
                         child: Text(
                           '模板名称',
-                          style: TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
                       ),
                       Text(
@@ -227,12 +226,18 @@ class _EditorScreenState extends State<EditorScreen> {
                       const Expanded(
                         child: Text(
                           '显示字段',
-                          style: TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
                       ),
                       Text(
                         '已选 ${fieldCount(_fields)} / ${FieldKey.values.length}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
@@ -249,7 +254,11 @@ class _EditorScreenState extends State<EditorScreen> {
                   AppCard(
                     child: Column(
                       children: [
-                        for (var index = 0; index < kFieldOrder.length; index++) ...[
+                        for (
+                          var index = 0;
+                          index < kFieldOrder.length;
+                          index++
+                        ) ...[
                           _FieldRow(
                             label: fieldLabel(
                               kFieldOrder[index],
@@ -464,7 +473,8 @@ class _FieldRow extends StatelessWidget {
               child: editable
                   ? Semantics(
                       button: true,
-                      label: '编辑$label${subtitle == null || subtitle!.isEmpty ? '' : '，当前$subtitle'}',
+                      label:
+                          '编辑$label${subtitle == null || subtitle!.isEmpty ? '' : '，当前$subtitle'}',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: onEdit,

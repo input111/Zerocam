@@ -1,6 +1,7 @@
 import 'package:geocoding/geocoding.dart';
 
-bool containsChinese(String value) => RegExp(r'[\u4e00-\u9fff]').hasMatch(value);
+bool containsChinese(String value) =>
+    RegExp(r'[\u4e00-\u9fff]').hasMatch(value);
 
 /// 把系统 Geocoder 返回的 Placemark 整理成一条尽量完整、不重复的中文地址。
 ///
@@ -33,7 +34,8 @@ String formatPlacemarkAddress(Placemark placemark) {
       composed = value;
       return;
     }
-    final needsSpace = RegExp(r'[A-Za-z0-9]$').hasMatch(composed) &&
+    final needsSpace =
+        RegExp(r'[A-Za-z0-9]$').hasMatch(composed) &&
         RegExp(r'^[A-Za-z0-9]').hasMatch(value);
     composed = needsSpace ? '$composed $value' : '$composed$value';
   }
@@ -75,4 +77,122 @@ String _cleanStreet(
   }
   value = value.replaceAll(RegExp(r'[，,、\s]+$'), '').trim();
   return value;
+}
+
+/// OSM Nominatim 的备用地址整理。
+///
+/// 只需要在系统 Geocoder 超时或失败时使用；字段来自 Nominatim 返回的
+/// address 对象。优先保留省/市/区/道路/门牌，缺少字段时退回 display_name。
+String formatNominatimAddress(
+  Map<String, dynamic> address,
+  String displayName,
+) {
+  String pick(List<String> keys) {
+    for (final key in keys) {
+      final value = (address[key] ?? '').toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  var composed = '';
+  String normalize(String value) => value.replaceAll(RegExp(r'[\s,，、]+'), '');
+
+  void add(String raw) {
+    final value = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (value.isEmpty) return;
+    final valueKey = normalize(value);
+    final composedKey = normalize(composed);
+    if (valueKey.isEmpty) return;
+    if (composedKey.isEmpty) {
+      composed = value;
+      return;
+    }
+    if (composedKey.contains(valueKey)) return;
+    if (valueKey.contains(composedKey)) {
+      composed = value;
+      return;
+    }
+    final needsSpace =
+        RegExp(r'[A-Za-z0-9]$').hasMatch(composed) &&
+        RegExp(r'^[A-Za-z0-9]').hasMatch(value);
+    composed = needsSpace ? '$composed $value' : '$composed$value';
+  }
+
+  add(pick(['state', 'province', 'region']));
+  add(pick(['city', 'municipality', 'town', 'village']));
+  add(pick(['county', 'city_district', 'district']));
+  add(pick(['suburb', 'neighbourhood', 'quarter', 'hamlet']));
+  add(pick(['road', 'pedestrian', 'street']));
+  add(pick(['house_number', 'building']));
+  add(pick(['name']));
+
+  final direct = composed;
+  if (direct.isEmpty) {
+    // display_name 通常以逗号分隔，去掉国家和邮编后保留更容易读的中文段。
+    final parts = displayName
+        .split(RegExp(r'[,，]'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final filtered = parts.where((part) {
+      final lower = part.toLowerCase();
+      return !lower.contains('中国') &&
+          !lower.contains('china') &&
+          !RegExp(r'^\d{5,6}$').hasMatch(part);
+    }).toList();
+    composed = filtered.join('');
+  }
+  return composed.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// Photon（OSM 数据，免费公共实例）的备用地址整理。
+String formatPhotonAddress(
+  Map<String, dynamic> properties, {
+  String? fallbackName,
+}) {
+  String pick(List<String> keys) {
+    for (final key in keys) {
+      final value = (properties[key] ?? '').toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  var composed = '';
+  String normalize(String value) => value.replaceAll(RegExp(r'[\s,，、]+'), '');
+
+  void add(String raw) {
+    final value = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (value.isEmpty) return;
+    final valueKey = normalize(value);
+    final composedKey = normalize(composed);
+    if (valueKey.isEmpty) return;
+    if (composedKey.isEmpty) {
+      composed = value;
+      return;
+    }
+    if (composedKey.contains(valueKey)) return;
+    if (valueKey.contains(composedKey)) {
+      composed = value;
+      return;
+    }
+    final needsSpace =
+        RegExp(r'[A-Za-z0-9]$').hasMatch(composed) &&
+        RegExp(r'^[A-Za-z0-9]').hasMatch(value);
+    composed = needsSpace ? '$composed $value' : '$composed$value';
+  }
+
+  final street = pick(['street', 'road', 'pedestrian']);
+  final house = pick(['housenumber', 'house_number', 'building']);
+  add(pick(['state', 'province', 'region']));
+  add(pick(['city', 'municipality', 'town', 'village']));
+  add(pick(['county', 'city_district']));
+  add(pick(['district', 'locality', 'suburb', 'neighbourhood', 'quarter']));
+  if (street.isNotEmpty || house.isNotEmpty) {
+    add('$street$house');
+  }
+  add(pick(['name']));
+  if (composed.isEmpty) add(fallbackName ?? '');
+  return composed.replaceAll(RegExp(r'\s+'), ' ').trim();
 }

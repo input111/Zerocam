@@ -14,9 +14,7 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 200;
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -32,10 +30,5 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final controller = AppController(StorageService(preferences));
 
-  runApp(
-    AppScope(
-      controller: controller,
-      child: const ZeroCamApp(),
-    ),
-  );
+  runApp(AppScope(controller: controller, child: const ZeroCamApp()));
 }

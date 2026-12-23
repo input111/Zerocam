@@ -22,11 +22,7 @@ class AdvancedDisclaimerCard extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 2),
-            child: Icon(
-              Icons.info_outline,
-              size: 18,
-              color: AppColors.accent,
-            ),
+            child: Icon(Icons.info_outline, size: 18, color: AppColors.accent),
           ),
           const SizedBox(width: 10),
           Expanded(

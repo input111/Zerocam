@@ -32,27 +32,24 @@ class AppShadows {
   AppShadows._();
 
   static const List<BoxShadow> card = [
-    BoxShadow(
-      color: Color(0x0F18181B),
-      blurRadius: 2,
-      offset: Offset(0, 1),
-    ),
+    BoxShadow(color: Color(0x0F18181B), blurRadius: 2, offset: Offset(0, 1)),
   ];
 
   static const List<BoxShadow> photo = [
-    BoxShadow(
-      color: Color(0x0D18181B),
-      blurRadius: 2,
-      offset: Offset(0, 1),
-    ),
-    BoxShadow(
-      color: Color(0x0D18181B),
-      spreadRadius: 1,
-    ),
+    BoxShadow(color: Color(0x0D18181B), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0D18181B), spreadRadius: 1),
   ];
 }
 
-const List<String> kChineseWeekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+const List<String> kChineseWeekdays = [
+  '周一',
+  '周二',
+  '周三',
+  '周四',
+  '周五',
+  '周六',
+  '周日',
+];
 
 ThemeData buildAppTheme() {
   const colorScheme = ColorScheme.light(
@@ -78,16 +75,8 @@ ThemeData buildAppTheme() {
       selectionHandleColor: AppColors.accent,
     ),
     textTheme: const TextTheme(
-      bodyMedium: TextStyle(
-        color: AppColors.text,
-        fontSize: 14,
-        height: 1.55,
-      ),
-      bodySmall: TextStyle(
-        color: AppColors.muted,
-        fontSize: 12,
-        height: 1.55,
-      ),
+      bodyMedium: TextStyle(color: AppColors.text, fontSize: 14, height: 1.55),
+      bodySmall: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.55),
       titleLarge: TextStyle(
         color: AppColors.text,
         fontSize: 24,

@@ -50,7 +50,9 @@ class WatermarkSettingsSheet extends StatelessWidget {
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.md)),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadii.md),
+            ),
             boxShadow: [
               BoxShadow(
                 color: Color(0x2418181B),
@@ -119,7 +121,11 @@ class WatermarkSettingsSheet extends StatelessWidget {
                   AppCard(
                     child: Column(
                       children: [
-                        for (var index = 0; index < kFieldOrder.length; index++) ...[
+                        for (
+                          var index = 0;
+                          index < kFieldOrder.length;
+                          index++
+                        ) ...[
                           _FieldToggleRow(
                             label: fieldLabel(
                               kFieldOrder[index],
@@ -231,11 +237,7 @@ class _FieldToggleRow extends StatelessWidget {
                 style: const TextStyle(fontSize: 14, color: AppColors.text),
               ),
             ),
-            AppSwitch(
-              value: value,
-              semanticLabel: label,
-              onChanged: onChanged,
-            ),
+            AppSwitch(value: value, semanticLabel: label, onChanged: onChanged),
           ],
         ),
       ),

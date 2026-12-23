@@ -78,7 +78,8 @@ class _ResultScreenState extends State<ResultScreen> {
       await Gal.putImageBytes(
         bytes,
         album: '零点相机',
-        name: 'zerocam_${widget.snapshot.watermark.time.millisecondsSinceEpoch}',
+        name:
+            'zerocam_${widget.snapshot.watermark.time.millisecondsSinceEpoch}',
       );
       if (!mounted) return;
       setState(() => _saved = true);
@@ -246,7 +247,9 @@ class _ResultScreenState extends State<ResultScreen> {
                         _DataRow(
                           label: '时间偏差',
                           children: [
-                            _DataValue(formatTimeOffset(snapshot.timeOffsetSeconds)),
+                            _DataValue(
+                              formatTimeOffset(snapshot.timeOffsetSeconds),
+                            ),
                             const _DataSub('定位时间比对'),
                           ],
                         ),
@@ -256,7 +259,9 @@ class _ResultScreenState extends State<ResultScreen> {
                           children: [
                             _DataValue(address),
                             _DataSub(
-                              watermark.address.isEmpty ? '可在定位与时间页补充' : '系统 Geocoder 解析',
+                              watermark.address.isEmpty
+                                  ? '可在定位与时间页补充'
+                                  : '系统/OSM 地址解析',
                             ),
                           ],
                         ),
@@ -469,11 +474,7 @@ class _DataValue extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.right,
-      style: const TextStyle(
-        fontSize: 13,
-        color: AppColors.text,
-        height: 1.5,
-      ),
+      style: const TextStyle(fontSize: 13, color: AppColors.text, height: 1.5),
     );
   }
 }

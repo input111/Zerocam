@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
 import '../theme/app_theme.dart';
@@ -35,12 +36,16 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
 
   Future<void> _saveAddress() async {
     final controller = AppScope.read(context);
-    final value = _addressController.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final value = _addressController.text.trim().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
     await controller.setAddressExtra(value);
     if (!mounted) return;
     _addressController.text = value;
-    _addressController.selection =
-        TextSelection.collapsed(offset: _addressController.text.length);
+    _addressController.selection = TextSelection.collapsed(
+      offset: _addressController.text.length,
+    );
     showAppToast(value.isEmpty ? '已清除补充门牌' : '门牌已保存 · 拍照时一并锁定');
   }
 
@@ -56,10 +61,26 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
         );
       }
     } catch (_) {
-      if (mounted) showAppToast('定位暂不可用，请检查定位权限');
+      if (mounted) {
+        showAppToast(
+          controller.locationUsingCache
+              ? '实时定位尚未到达，请稍候再校准'
+              : controller.timeCalibrationInvalid
+              ? '定位时间戳不可靠，无法校准时间'
+              : '定位暂不可用，请检查定位权限',
+        );
+      }
     } finally {
       if (mounted) setState(() => _recalibrating = false);
     }
+  }
+
+  Future<void> _copyDiagnostics() async {
+    final controller = AppScope.read(context);
+    await Clipboard.setData(
+      ClipboardData(text: controller.locationDiagnosticsText),
+    );
+    if (mounted) showAppToast('定位诊断已复制');
   }
 
   @override
@@ -69,13 +90,28 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
     final currentAddress = controller.displayAddress.isNotEmpty
         ? controller.displayAddress
         : controller.addressLoading
-            ? '正在解析…'
-            : '暂未解析';
+        ? '正在解析…'
+        : '暂未解析';
     final updateText = controller.realtime && controller.updateHz != null
         ? '${controller.updateHz!.toStringAsFixed(1)} Hz'
         : '--';
+    final firstLiveMs = controller.firstLiveFixLatencyMs;
+    final firstUsableMs = controller.firstUsableLatencyMs;
+    final firstFixText = firstLiveMs != null
+        ? '$firstLiveMs ms'
+        : firstUsableMs != null
+        ? '缓存 $firstUsableMs ms'
+        : '—';
+    final addressElapsed = controller.addressElapsedMs;
+    final addressElapsedText = addressElapsed == null
+        ? '—'
+        : '$addressElapsed ms';
     final badge = controller.locationReady
-        ? '${controller.highAccuracy ? '高精度' : '标准精度'} · ${controller.realtime ? '实时更新' : '单次更新'}'
+        ? controller.locationUsingCache
+              ? '缓存定位 · 实时优化'
+              : controller.realtime
+              ? '多源 · 实时更新'
+              : '已暂停更新'
         : '正在定位';
 
     return AppScaffold(
@@ -111,8 +147,11 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '系统定位 · ${controller.highAccuracy ? '高精度模式' : '标准模式'} · ${controller.locationReady ? '刚刚更新' : '等待首次定位'}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    'GPS + 网络 + 系统融合 · ${controller.locationReady ? (controller.locationUsingCache ? '缓存可用，实时定位继续中' : '已获取初步位置，持续优化') : '等待定位'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                   const SizedBox(height: 18),
                   _AccuracyScale(accuracy: accuracy),
@@ -129,7 +168,9 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                         children: [
                           Expanded(
                             child: _FactCell(
-                              value: formatTimeOffset(controller.timeOffsetSeconds),
+                              value: formatTimeOffset(
+                                controller.timeOffsetSeconds,
+                              ),
                               label: '时间偏差',
                               leftPadding: 0,
                             ),
@@ -162,24 +203,23 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                       ),
                     ),
                   ),
-                  const _SectionHeading(title: '定位与地址', trailing: '系统 Geocoder'),
+                  const _SectionHeading(
+                    title: '定位与地址',
+                    trailing: '系统 + OSM 备用',
+                  ),
                   AppCard(
                     child: Column(
                       children: [
-                        _ToggleSettingRow(
-                          title: '高精度定位',
-                          subtitle: '系统定位，高精度模式',
-                          value: controller.highAccuracy,
-                          semanticLabel: '高精度定位',
-                          onChanged: (value) {
-                            unawaited(controller.setHighAccuracy(value));
-                            showAppToast(value ? '高精度定位已开启' : '高精度定位已关闭');
-                          },
+                        const _ValueSettingRow(
+                          title: '定位模式',
+                          subtitle: 'GPS/北斗、网络和系统融合并行；快速定位默认开启',
+                          value: '自动',
+                          ok: true,
                         ),
                         const AppDivider(),
                         _ToggleSettingRow(
                           title: '实时更新',
-                          subtitle: '持续订阅位置，拍照瞬间锁定',
+                          subtitle: '持续订阅位置；进入后台自动释放',
                           value: controller.realtime,
                           semanticLabel: '实时更新定位',
                           onChanged: (value) {
@@ -190,20 +230,20 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                         const AppDivider(),
                         _ValueSettingRow(
                           title: '地址解析',
-                          subtitle: '系统地理编码，异步解析，不阻塞拍摄',
+                          subtitle: '系统 Geocoder 优先，超时/失败用 OSM 备用；异步解析',
                           value: controller.addressStatusText,
                           ok: controller.addressReady,
                         ),
                       ],
                     ),
                   ),
-                  const _SectionHeading(title: '时间', trailing: '位置时间'),
+                  const _SectionHeading(title: '时间', trailing: 'NTP / 定位时间戳'),
                   AppCard(
                     child: Column(
                       children: [
-                        const _ValueSettingRow(
+                        _ValueSettingRow(
                           title: '时间来源',
-                          value: '定位时间戳',
+                          value: controller.timeSourceLabel,
                         ),
                         const AppDivider(),
                         _ValueSettingRow(
@@ -213,8 +253,9 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                         const AppDivider(),
                         _ValueSettingRow(
                           title: '校准状态',
-                          value: controller.locationReady ? '已比对' : '等待定位',
-                          ok: controller.locationReady,
+                          subtitle: '缓存只先显示坐标，不参与对时',
+                          value: controller.timeCalibrationStatus,
+                          ok: controller.timeCalibrated,
                         ),
                       ],
                     ),
@@ -286,7 +327,7 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                   const Padding(
                     padding: EdgeInsets.only(top: 4, left: 2, right: 2),
                     child: Text(
-                      '系统 Geocoder 解析到道路与地标；门牌、楼栋可在这里手动补全，拍照时一并锁定。',
+                      '系统 Geocoder 解析到道路与地标；超时或失败时用免费 OSM 备用。门牌、楼栋可在这里手动补全，拍照时一并锁定。',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
@@ -307,7 +348,8 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                     padding: EdgeInsets.only(top: 14),
                     child: Center(
                       child: Text(
-                        '地址解析由系统 Geocoder 提供 · 无需 API Key',
+                        '地址解析：系统 Geocoder 优先；备用 © OpenStreetMap contributors（Photon）\n对时：免费公共 NTP；地址仅在系统解析失败或只返回非中文地址时联网',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.muted,
@@ -315,6 +357,80 @@ class _PrecisionScreenState extends State<PrecisionScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const _SectionHeading(title: '定位诊断', trailing: '仅本机'),
+                  AppCard(
+                    child: Column(
+                      children: [
+                        _ValueSettingRow(
+                          title: 'Provider',
+                          subtitle: controller.providerStatusSummary,
+                          value:
+                              '${controller.currentLocationProvider}'
+                              '${controller.locationUsingCache
+                                  ? '（缓存）'
+                                  : controller.locationReady
+                                  ? '（实时）'
+                                  : ''}',
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '首次定位',
+                          subtitle: '从开始搜索到首个实时点',
+                          value: firstFixText,
+                          ok: firstLiveMs != null,
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '卫星数量',
+                          subtitle: 'GPS/北斗等 GNSS 在视/参与定位',
+                          value: controller.satelliteCount == null
+                              ? '不可用'
+                              : '${controller.satelliteCount} 颗 · 在用 ${controller.satellitesUsed ?? '—'}',
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '权限',
+                          subtitle:
+                              '相机 ${controller.cameraPermissionStatus} · '
+                              '麦克风 ${controller.microphonePermissionStatus}',
+                          value: '定位 ${controller.locationPermissionStatus}',
+                          ok: controller.locationPermissionStatus == '已授权',
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '缓存时效',
+                          subtitle: controller.cacheDecision,
+                          value: controller.cacheAgeSeconds == null
+                              ? '无有效缓存'
+                              : '启动时 ${controller.cacheAgeSeconds} 秒前',
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '地址解析',
+                          subtitle: controller.addressSource == null
+                              ? (controller.addressLoading ? '解析中…' : '尚未解析')
+                              : controller.addressSource!,
+                          value: addressElapsedText,
+                          ok: controller.addressReady,
+                        ),
+                        const AppDivider(),
+                        _ValueSettingRow(
+                          title: '时间校准',
+                          subtitle: controller.timeSourceLabel,
+                          value: controller.timeCalibrationStatus,
+                          ok: controller.timeCalibrated,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  AppButton(
+                    label: '复制定位诊断',
+                    icon: Icons.copy,
+                    ghost: true,
+                    block: true,
+                    onPressed: _copyDiagnostics,
                   ),
                 ],
               ),
@@ -333,7 +449,12 @@ class _MetricValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = accuracy == null ? '--' : accuracy!.round().toString();
+    final rounded = accuracy?.round();
+    final value = rounded == null
+        ? '--'
+        : rounded < 1
+        ? '1'
+        : rounded.toString();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -401,14 +522,13 @@ class _MetricBadge extends StatelessWidget {
             decoration: const BoxDecoration(
               color: AppColors.accent,
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: AppColors.accentSoft, spreadRadius: 3)],
+              boxShadow: [
+                BoxShadow(color: AppColors.accentSoft, spreadRadius: 3),
+              ],
             ),
           ),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, height: 1.2),
-          ),
+          Text(label, style: const TextStyle(fontSize: 11, height: 1.2)),
         ],
       ),
     );
@@ -517,14 +637,18 @@ class _AccuracyScale extends StatelessWidget {
                   alignment: index == 0
                       ? Alignment.centerLeft
                       : index == ticks.length - 1
-                          ? Alignment.centerRight
-                          : Alignment.center,
+                      ? Alignment.centerRight
+                      : Alignment.center,
                   child: Text(
                     '${ticks[index].round()} m',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: index == closest ? FontWeight.w600 : FontWeight.w400,
-                      color: index == closest ? AppColors.text : AppColors.muted,
+                      fontWeight: index == closest
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: index == closest
+                          ? AppColors.text
+                          : AppColors.muted,
                     ),
                   ),
                 ),
@@ -729,7 +853,10 @@ class _ValueSettingRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ),
               ],

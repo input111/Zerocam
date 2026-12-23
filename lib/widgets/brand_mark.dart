@@ -47,11 +47,7 @@ class _BrandMarkPainter extends CustomPainter {
       );
     }
 
-    canvas.drawCircle(
-      center,
-      side * 0.075,
-      Paint()..color = AppColors.accent,
-    );
+    canvas.drawCircle(center, side * 0.075, Paint()..color = AppColors.accent);
   }
 
   @override

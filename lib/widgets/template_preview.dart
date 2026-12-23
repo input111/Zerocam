@@ -73,10 +73,7 @@ const Map<String, _PreviewSpec> _specs = {
     accent: true,
     rows: ['云栖公寓 2 单元 602', '2026.12.22 09:41'],
   ),
-  'daily': _PreviewSpec(
-    big: '12.22',
-    rows: ['周二 · 多云 9°C', '杭州 · 文三路'],
-  ),
+  'daily': _PreviewSpec(big: '12.22', rows: ['周二 · 多云 9°C', '杭州 · 文三路']),
 };
 
 /// 模板库卡片里的纯文字水印预览。
@@ -104,9 +101,7 @@ class TemplatePreview extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.2,
                   height: 1,
-                  shadows: [
-                    Shadow(color: Color(0x33000000), blurRadius: 2),
-                  ],
+                  shadows: [Shadow(color: Color(0x33000000), blurRadius: 2)],
                 ),
               ),
             ),
@@ -114,9 +109,7 @@ class TemplatePreview extends StatelessWidget {
             left: 10,
             right: 10,
             bottom: 10,
-            child: isYuanDao
-                ? _buildYuanDao(spec)
-                : _buildGeneric(spec),
+            child: isYuanDao ? _buildYuanDao(spec) : _buildGeneric(spec),
           ),
         ],
       ),
@@ -126,8 +119,9 @@ class TemplatePreview extends StatelessWidget {
   Widget _buildGeneric(_PreviewSpec spec) {
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment:
-          spec.right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: spec.right
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(
           '零点相机',

@@ -29,10 +29,9 @@ class MineScreen extends StatelessWidget {
   }
 
   void _openTemplates(BuildContext context) {
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/templates',
-      (route) => false,
-    );
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil('/templates', (route) => false);
   }
 
   void _openPrecision(BuildContext context) {
@@ -42,8 +41,9 @@ class MineScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
-    final accuracyText =
-        controller.locationReady ? formatAccuracy(controller.accuracy) : '--';
+    final accuracyText = controller.locationReady
+        ? formatAccuracy(controller.accuracy)
+        : '--';
     final locationValue = controller.locationReady
         ? '${formatAccuracy(controller.accuracy)} · 已比对'
         : '等待定位';
@@ -51,10 +51,7 @@ class MineScreen extends StatelessWidget {
     return AppScaffold(
       child: Column(
         children: [
-          const AppPageTitle(
-            title: '我的',
-            subtitle: '不用登录，也能完整使用。',
-          ),
+          const AppPageTitle(title: '我的', subtitle: '不用登录，也能完整使用。'),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
@@ -105,7 +102,8 @@ class MineScreen extends StatelessWidget {
                           icon: Icons.tune,
                           label: '高级功能',
                           value: controller.advancedEnabled ? '已开启' : '未开启',
-                          onTap: () => Navigator.of(context).pushNamed('/advanced'),
+                          onTap: () =>
+                              Navigator.of(context).pushNamed('/advanced'),
                         ),
                       ],
                     ),
@@ -117,17 +115,17 @@ class MineScreen extends StatelessWidget {
                         _NavRow(
                           icon: Icons.location_searching_outlined,
                           label: '地址解析',
-                          value: '系统 Geocoder',
+                          value: '系统 + OSM 备用',
                           onTap: () => _openPrecision(context),
                         ),
                         const AppDivider(),
                         _NavRow(
-                          icon: Icons.wifi_off_outlined,
+                          icon: Icons.wifi_outlined,
                           label: '网络权限',
-                          value: '未申请',
+                          value: '地址备用 / NTP 对时',
                           showChevron: false,
                           onTap: () => showAppToast(
-                            '零点相机自身不申请网络权限；地址解析由系统 Geocoder 提供。',
+                            '网络仅用于：1) 系统地址解析失败时的免费 OSM Photon 备用解析；2) 免费公共 NTP 对时。定位本身不依赖网络，不接入商业地图 API。',
                           ),
                         ),
                       ],
@@ -142,19 +140,16 @@ class MineScreen extends StatelessWidget {
                           label: '免费承诺',
                           value: '永久免费',
                           showChevron: false,
-                          onTap: () => showAppToast(
-                            '没有订阅、内购和广告，模板全部免费。',
-                          ),
+                          onTap: () => showAppToast('没有订阅、内购和广告，模板全部免费。'),
                         ),
                         const AppDivider(),
                         _NavRow(
                           icon: Icons.settings_outlined,
                           label: '版本',
-                          value: '1.1.1',
+                          value: '1.2.0',
                           showChevron: false,
-                          onTap: () => showAppToast(
-                            '零点相机 1.1.1 · Android / iOS',
-                          ),
+                          onTap: () =>
+                              showAppToast('零点相机 1.2.0 · Android / iOS'),
                         ),
                       ],
                     ),
@@ -173,10 +168,7 @@ class MineScreen extends StatelessWidget {
 }
 
 class _PromiseCard extends StatelessWidget {
-  const _PromiseCard({
-    required this.accuracyText,
-    required this.templateCount,
-  });
+  const _PromiseCard({required this.accuracyText, required this.templateCount});
 
   final String accuracyText;
   final int templateCount;
@@ -213,12 +205,14 @@ class _PromiseCard extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: AppColors.accent,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: AppColors.accentSoft, spreadRadius: 3)],
+                  boxShadow: [
+                    BoxShadow(color: AppColors.accentSoft, spreadRadius: 3),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
               const Text(
-                '本地模式',
+                '免费模式',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -255,19 +249,33 @@ class _PromiseCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Expanded(child: _PromiseStat(value: '$templateCount', unit: '套', label: '水印模板')),
-                Container(width: 1, height: 40, color: AppColors.line),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: const _PromiseStat(value: '0', unit: '元', label: '付费项目'),
+                  child: _PromiseStat(
+                    value: '$templateCount',
+                    unit: '套',
+                    label: '水印模板',
                   ),
                 ),
                 Container(width: 1, height: 40, color: AppColors.line),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 12),
-                    child: _PromiseStat(value: accuracyText, unit: '', label: '定位精度'),
+                    child: const _PromiseStat(
+                      value: '0',
+                      unit: '元',
+                      label: '付费项目',
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: 40, color: AppColors.line),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: _PromiseStat(
+                      value: accuracyText,
+                      unit: '',
+                      label: '定位精度',
+                    ),
                   ),
                 ),
               ],
@@ -329,7 +337,11 @@ class _PromiseStat extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.4),
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppColors.muted,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -412,7 +424,10 @@ class _NavRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ),
                 if (showChevron) ...[
@@ -462,7 +477,9 @@ class _SponsorSheet extends StatelessWidget {
       child: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.md)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadii.md),
+          ),
           boxShadow: [
             BoxShadow(
               color: Color(0x2418181B),

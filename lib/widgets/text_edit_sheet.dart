@@ -87,7 +87,9 @@ class _TextEditSheetState extends State<_TextEditSheet> {
       child: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.md)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadii.md),
+          ),
           boxShadow: [
             BoxShadow(
               color: Color(0x2418181B),

@@ -30,14 +30,15 @@ class _BootScreenState extends State<BootScreen> {
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final accuracy = controller.locationReady ? controller.accuracy : null;
-    final checking = controller.initializing ||
+    final checking =
+        controller.initializing ||
         (!controller.locationReady && controller.locationError == null);
 
     final selfCheckStatus = controller.allReady
         ? '全部就绪'
         : checking
-            ? '正在自检'
-            : '部分未就绪';
+        ? '正在自检'
+        : '部分未就绪';
 
     final messages = <String>[];
     if (controller.cameraError != null) {
@@ -59,32 +60,37 @@ class _BootScreenState extends State<BootScreen> {
         value: controller.cameraReady
             ? '已就绪'
             : controller.cameraError != null
-                ? '未就绪'
-                : '初始化中…',
+            ? '未就绪'
+            : '初始化中…',
         done: controller.cameraReady,
         loading: !controller.cameraReady && controller.cameraError == null,
       ),
       _CheckItem(
         icon: Icons.explore_outlined,
-        label: controller.highAccuracy ? '高精度定位' : '快速定位',
+        label: '多源定位',
         value: controller.locationReady
-            ? '已锁定 · ${formatAccuracy(accuracy)}'
+            ? controller.locationUsingCache
+                  ? '缓存 · ${formatAccuracy(accuracy)}（实时更新中）'
+                  : '已获取 · ${formatAccuracy(accuracy)}'
             : controller.locationError != null
-                ? '未就绪'
-                : '定位中…',
+            ? '未就绪'
+            : '定位中…',
         done: controller.locationReady,
         loading: !controller.locationReady && controller.locationError == null,
       ),
       _CheckItem(
         icon: Icons.access_time,
         label: '时间校准',
-        value: controller.locationReady
+        value: controller.timeCalibrated
             ? '偏差 ${formatTimeOffset(controller.timeOffsetSeconds)}'
             : controller.locationError != null
-                ? '未就绪'
-                : '等待定位',
-        done: controller.locationReady,
-        loading: !controller.locationReady && controller.locationError == null,
+            ? '未就绪'
+            : controller.timeCalibrationStatus,
+        done: controller.timeCalibrated,
+        loading:
+            !controller.timeCalibrated &&
+            controller.locationError == null &&
+            !controller.timeCalibrationInvalid,
       ),
       _CheckItem(
         icon: Icons.location_on_outlined,
@@ -92,10 +98,10 @@ class _BootScreenState extends State<BootScreen> {
         value: controller.addressLoading
             ? '解析中…'
             : controller.addressReady
-                ? '解析完成'
-                : controller.addressError != null
-                    ? '解析失败'
-                    : '待解析',
+            ? '解析完成'
+            : controller.addressError != null
+            ? '解析失败'
+            : '待解析',
         done: controller.addressReady,
         loading: !controller.addressReady && controller.addressError == null,
       ),
@@ -122,13 +128,16 @@ class _BootScreenState extends State<BootScreen> {
                           color: AppColors.accent,
                           shape: BoxShape.circle,
                           boxShadow: const [
-                            BoxShadow(color: AppColors.accentSoft, spreadRadius: 3),
+                            BoxShadow(
+                              color: AppColors.accentSoft,
+                              spreadRadius: 3,
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 6),
                       const Text(
-                        '本地模式',
+                        '免费模式',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.muted,
@@ -170,7 +179,8 @@ class _BootScreenState extends State<BootScreen> {
                         const SizedBox(width: 12),
                         _PrecisionDial(
                           accuracy: accuracy,
-                          loading: !controller.locationReady &&
+                          loading:
+                              !controller.locationReady &&
                               controller.locationError == null,
                         ),
                       ],
@@ -188,16 +198,26 @@ class _BootScreenState extends State<BootScreen> {
                       ),
                       const Spacer(),
                       if (controller.allReady) ...[
-                        const Icon(Icons.check, size: 14, color: AppColors.accent),
+                        const Icon(
+                          Icons.check,
+                          size: 14,
+                          color: AppColors.accent,
+                        ),
                         const SizedBox(width: 4),
                         const Text(
                           '全部就绪',
-                          style: TextStyle(fontSize: 12, color: AppColors.accent),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.accent,
+                          ),
                         ),
                       ] else
                         Text(
                           selfCheckStatus,
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
                     ],
                   ),
@@ -207,47 +227,20 @@ class _BootScreenState extends State<BootScreen> {
                       border: Border(top: BorderSide(color: AppColors.line)),
                     ),
                     child: Column(
-                      children: [
-                        for (final row in rows) _CheckRow(item: row),
-                      ],
+                      children: [for (final row in rows) _CheckRow(item: row)],
                     ),
                   ),
                   if (!controller.initializing &&
                       !controller.locationReady &&
                       controller.locationError == null) ...[
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            controller.highAccuracy
-                                ? '高精度搜星受室内和卫星信号影响，可先用快速定位。'
-                                : '已切换快速定位，精度会降低，正在获取位置…',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.muted,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                        if (controller.highAccuracy)
-                          TextButton(
-                            onPressed: () => controller.setHighAccuracy(false),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.accent,
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              minimumSize: const Size(0, 32),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              '快速定位',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                      ],
+                    const Text(
+                      'GPS、网络和系统融合定位已自动并行，先到先显示，随后持续提高精度。',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                        height: 1.5,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -261,10 +254,7 @@ class _BootScreenState extends State<BootScreen> {
                   ),
                   if (messages.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    _ErrorCard(
-                      messages: messages,
-                      controller: controller,
-                    ),
+                    _ErrorCard(messages: messages, controller: controller),
                   ],
                   const Spacer(),
                   const SizedBox(height: 24),
@@ -443,7 +433,12 @@ class _PrecisionDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = accuracy == null ? '--' : accuracy!.round().toString();
+    final rounded = accuracy?.round();
+    final value = rounded == null
+        ? '--'
+        : rounded < 1
+        ? '1'
+        : rounded.toString();
     return SizedBox(
       width: 136,
       height: 136,

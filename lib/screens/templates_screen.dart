@@ -94,9 +94,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
           AppPageTitle(
             title: '水印模板',
             subtitle: '${kTemplates.length} 套纯文字模板 · 全部免费使用',
-            trailing: _CustomLink(
-              onTap: () => _openEditor('engineering'),
-            ),
+            trailing: _CustomLink(onTap: () => _openEditor('engineering')),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -107,10 +105,7 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          _CategoryBar(
-            selected: _category,
-            onSelected: _selectCategory,
-          ),
+          _CategoryBar(selected: _category, onSelected: _selectCategory),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,55 +137,54 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   child: _loading
                       ? const _TemplatesLoading()
                       : _visible.isEmpty
-                          ? const Center(
-                              child: Text(
-                                '没有匹配的模板，换个关键词试试。',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            )
-                          : ListView.separated(
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 0, 20, 28),
-                              itemCount: (_visible.length + 1) ~/ 2,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 22),
-                              itemBuilder: (context, rowIndex) {
-                                final first = _visible[rowIndex * 2];
-                                final secondIndex = rowIndex * 2 + 1;
-                                final second = secondIndex < _visible.length
-                                    ? _visible[secondIndex]
-                                    : null;
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: _TemplateCard(
-                                        template: first,
-                                        current: controller.active.templateId ==
-                                            first.id,
-                                        onTap: () => _openEditor(first.id),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: second == null
-                                          ? const SizedBox.shrink()
-                                          : _TemplateCard(
-                                              template: second,
-                                              current: controller.active
-                                                      .templateId ==
-                                                  second.id,
-                                              onTap: () =>
-                                                  _openEditor(second.id),
-                                            ),
-                                    ),
-                                  ],
-                                );
-                              },
+                      ? const Center(
+                          child: Text(
+                            '没有匹配的模板，换个关键词试试。',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.muted,
                             ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                          itemCount: (_visible.length + 1) ~/ 2,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 22),
+                          itemBuilder: (context, rowIndex) {
+                            final first = _visible[rowIndex * 2];
+                            final secondIndex = rowIndex * 2 + 1;
+                            final second = secondIndex < _visible.length
+                                ? _visible[secondIndex]
+                                : null;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _TemplateCard(
+                                    template: first,
+                                    current:
+                                        controller.active.templateId ==
+                                        first.id,
+                                    onTap: () => _openEditor(first.id),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: second == null
+                                      ? const SizedBox.shrink()
+                                      : _TemplateCard(
+                                          template: second,
+                                          current:
+                                              controller.active.templateId ==
+                                              second.id,
+                                          onTap: () => _openEditor(second.id),
+                                        ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                 ),
               ],
             ),

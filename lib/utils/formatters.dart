@@ -2,7 +2,8 @@ import '../theme/app_theme.dart';
 
 String twoDigits(int value) => value.toString().padLeft(2, '0');
 
-String formatClock(DateTime time) => '${twoDigits(time.hour)}:${twoDigits(time.minute)}';
+String formatClock(DateTime time) =>
+    '${twoDigits(time.hour)}:${twoDigits(time.minute)}';
 
 String formatClockSeconds(DateTime time) =>
     '${twoDigits(time.hour)}:${twoDigits(time.minute)}:${twoDigits(time.second)}';
@@ -26,7 +27,8 @@ String formatTimeOffset(double? seconds) {
 
 String formatAccuracy(double? accuracy) {
   if (accuracy == null) return '±-- m';
-  return '±${accuracy.round()} m';
+  // 模拟器或高精度 GNSS 可能给出亚米级结果；显示时最小为 ±1 m，避免出现“±0 m”。
+  return '±${accuracy.round() < 1 ? 1 : accuracy.round()} m';
 }
 
 String formatLatitude(double? latitude) {

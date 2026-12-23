@@ -1,28 +1,34 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/app_template.dart';
+import '../models/location_fix.dart';
 import '../models/shot_overrides.dart';
 import '../models/watermark_data.dart';
 import '../utils/address_formatter.dart';
+import '../utils/formatters.dart';
+import 'sntp_client.dart';
 import 'storage_service.dart';
 
 /// 应用级状态：相机、定位、地址解析、模板与拍照快照。
 class AppController extends ChangeNotifier with WidgetsBindingObserver {
   AppController(StorageService storage)
-      : _storage = storage,
-        active = storage.loadActive(),
-        addressExtra = storage.loadAddressExtra(),
-        lastCapture = storage.loadLastCapture(),
-        advancedEnabled = storage.loadAdvancedEnabled(),
-        _templateContent = storage.loadTemplateContents() {
+    : _storage = storage,
+      active = storage.loadActive(),
+      addressExtra = storage.loadAddressExtra(),
+      lastCapture = storage.loadLastCapture(),
+      advancedEnabled = storage.loadAdvancedEnabled(),
+      _templateContent = storage.loadTemplateContents() {
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -35,7 +41,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool advancedEnabled;
   ShotOverrides shotOverrides = ShotOverrides();
 
-  Position? _position;
+  static const MethodChannel _locationMethod = MethodChannel(
+    'com.zerocam/location',
+  );
+  static const EventChannel _locationEvents = EventChannel(
+    'com.zerocam/location_events',
+  );
+  static const Duration _cacheMaxAge = Duration(seconds: 60);
+  static const double _cacheMaxAccuracyMeters = 50;
+  static const int _liveMaxAgeMs = 10000;
+
+  LocationFix? _position;
   DateTime? _receivedAt;
   double? _timeOffsetSeconds;
   double? _updateHz;
@@ -46,7 +62,37 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String? _locationError;
   bool _highAccuracy = true;
   bool _realtime = true;
+
   StreamSubscription<Position>? _positionSub;
+  StreamSubscription<Position>? _fastPositionSub;
+  StreamSubscription<dynamic>? _nativeLocationSub;
+  bool _nativeSubscribed = false;
+  bool _nativeEngineRunning = false;
+  bool _locationWasActiveBeforePause = false;
+  DateTime? _locationSessionStartedAt;
+  bool _liveFixReceived = false;
+  bool _timeCalibrationInvalid = false;
+  bool _sntpCalibrated = false;
+  String? _sntpServer;
+  Future<bool>? _sntpFuture;
+  String? _currentProvider;
+  bool _currentLocationCached = false;
+  int? _firstLiveFixLatencyMs;
+  int? _firstUsableLatencyMs;
+  int? _cacheAgeSeconds;
+  bool _cacheAccepted = false;
+  String _cacheDecision = '未检查';
+  int? _satellitesTotal;
+  int? _satellitesUsed;
+  DateTime? _lastLiveAppliedAt;
+  final List<String> _locationLogs = [];
+  final Map<String, String> _providerStatus = {};
+  String _lastProviderError = '';
+
+  String _locationPermissionStatus = '未知';
+  String _cameraPermissionStatus = '未知';
+  String _microphonePermissionStatus = '未知';
+  Map<dynamic, dynamic> _locationCapabilities = {};
 
   String _baseAddress = '';
   double? _baseAddressLatitude;
@@ -57,6 +103,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _lastGeocodeAt;
   double? _lastGeocodeLatitude;
   double? _lastGeocodeLongitude;
+  int? _addressElapsedMs;
+  String? _addressSource;
+  String? _addressFallbackError;
+  DateTime? _lastFallbackRequestAt;
 
   CameraController? _camera;
   bool _cameraReady = false;
@@ -90,20 +140,115 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   double? get latitude => _position?.latitude;
   double? get longitude => _position?.longitude;
   double? get accuracy => _position?.accuracy;
-  double? get altitude {
-    final position = _position;
-    if (position == null || !position.hasAltitude) return null;
-    return position.altitude;
-  }
+  double? get altitude => _position?.altitude;
 
   DateTime? get positionTimestamp => _position?.timestamp;
   DateTime? get receivedAt => _receivedAt;
   double? get timeOffsetSeconds => _timeOffsetSeconds;
   double? get updateHz => _updateHz;
 
+  /// 时间校准优先使用免费 NTP；NTP 失败时才使用实时定位时间戳。
+  /// 启动缓存只先显示坐标，不参与对时。
+  bool get timeCalibrated =>
+      _timeOffsetSeconds != null && (_sntpCalibrated || _liveFixReceived);
+
+  /// 已收到实时定位，但定位源时间戳不可靠（例如模拟器返回 1970 年）。
+  bool get timeCalibrationInvalid => _timeCalibrationInvalid && !timeCalibrated;
+
+  String get timeCalibrationStatus {
+    if (timeCalibrated) {
+      return _sntpCalibrated ? '已校准（NTP）' : '已校准（定位）';
+    }
+    if (timeCalibrationInvalid) return '时间戳无效';
+    if (locationUsingCache) return '等待实时定位';
+    return '等待校准';
+  }
+
+  String get timeSourceLabel {
+    if (_sntpCalibrated) return '网络时间（${_sntpServer ?? 'NTP'}）';
+    if (_timeOffsetSeconds != null && _liveFixReceived) return '实时定位时间戳';
+    return '等待校准';
+  }
+
+  /// 当前展示的位置是否来自启动缓存（尚未收到实时定位）。
+  bool get locationUsingCache => _currentLocationCached;
+
+  String get currentLocationProvider => _currentProvider ?? '—';
+  int? get firstLiveFixLatencyMs => _firstLiveFixLatencyMs;
+  int? get firstUsableLatencyMs => _firstUsableLatencyMs;
+  int? get cacheAgeSeconds => _cacheAgeSeconds;
+  bool get cacheAccepted => _cacheAccepted;
+  String get cacheDecision => _cacheDecision;
+  int? get satelliteCount => _satellitesTotal;
+  int? get satellitesUsed => _satellitesUsed;
+  String get locationPermissionStatus => _locationPermissionStatus;
+  String get cameraPermissionStatus => _cameraPermissionStatus;
+  String get microphonePermissionStatus => _microphonePermissionStatus;
+  String get providerStatusSummary {
+    if (_providerStatus.isEmpty) return '尚未启动';
+    const order = ['gps', 'network', 'fused', 'gnss', 'system'];
+    final entries = <String>[];
+    for (final key in order) {
+      if (_providerStatus.containsKey(key)) {
+        entries.add('$key=${_providerStatus[key]}');
+      }
+    }
+    return entries.isEmpty ? _providerStatus.toString() : entries.join(' · ');
+  }
+
+  Map<dynamic, dynamic> get locationCapabilities => _locationCapabilities;
+  String get lastProviderError => _lastProviderError;
+  List<String> get locationDiagnosticsLogs => List.unmodifiable(_locationLogs);
+  String get locationDiagnosticsText {
+    final buffer = StringBuffer()
+      ..writeln('时间: ${DateTime.now().toIso8601String()}')
+      ..writeln(
+        '权限: 定位=$_locationPermissionStatus, 相机=$_cameraPermissionStatus, 麦克风=$_microphonePermissionStatus',
+      )
+      ..writeln('Provider 状态: $providerStatusSummary')
+      ..writeln(
+        '当前 Provider: $currentLocationProvider (${_currentLocationCached ? '缓存' : '实时'})',
+      )
+      ..writeln(
+        '首次实时定位: ${_firstLiveFixLatencyMs == null ? '—' : '$_firstLiveFixLatencyMs ms'}',
+      )
+      ..writeln(
+        '首次可用位置: ${_firstUsableLatencyMs == null ? '—' : '$_firstUsableLatencyMs ms'}',
+      )
+      ..writeln(
+        '卫星数量: ${_satellitesTotal ?? '—'} (参与定位 ${_satellitesUsed ?? '—'})',
+      )
+      ..writeln(
+        '当前精度: ${accuracy == null ? '—' : '${accuracy!.toStringAsFixed(1)} m'}',
+      )
+      ..writeln('缓存判定: $_cacheDecision (年龄 ${_cacheAgeSeconds ?? '—'} s)')
+      ..writeln(
+        '时间校准: ${timeCalibrated ? formatTimeOffset(_timeOffsetSeconds) : timeCalibrationStatus} ($timeSourceLabel)',
+      )
+      ..writeln(
+        '地址来源: ${_addressSource ?? '—'} (${_addressElapsedMs ?? '—'} ms)',
+      )
+      ..writeln('备用地址错误: ${_addressFallbackError ?? '无'}')
+      ..writeln(
+        '能力: fine=${_locationCapabilities['fineGranted']}, coarse=${_locationCapabilities['coarseGranted']}, fused=${_locationCapabilities['fusedSource']}',
+      )
+      ..writeln(
+        '最近错误: ${_lastProviderError.isEmpty ? '无' : _lastProviderError}',
+      )
+      ..writeln('--- 最近日志 ---');
+    final recent = _locationLogs.length > 30
+        ? _locationLogs.sublist(_locationLogs.length - 30)
+        : _locationLogs;
+    buffer.writeln(recent.join('\n'));
+    return buffer.toString();
+  }
+
   String get baseAddress => _baseAddress;
   bool get addressLoading => _addressLoading;
   String? get addressError => _addressError;
+  int? get addressElapsedMs => _addressElapsedMs;
+  String? get addressSource => _addressSource;
+  String? get addressFallbackError => _addressFallbackError;
 
   bool get addressReady => _baseAddress.isNotEmpty && !_baseAddressStale;
 
@@ -143,7 +288,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get allReady =>
-      _cameraReady && _locationReady && addressReady && !_addressLoading;
+      _cameraReady &&
+      _locationReady &&
+      timeCalibrated &&
+      addressReady &&
+      !_addressLoading;
 
   // ---------- 启动自检 ----------
 
@@ -158,10 +307,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _initializing = true;
     notifyListeners();
     await ensureOfficialDefaultTemplate();
-    // 先启动定位流再做相机初始化：GNSS 搜星从更早的时间点开始，
-    // 相机权限/初始化期间定位可以并行进行，不改变高精度要求。
-    await initializeLocation();
-    await initializeCamera();
+    // 时间校准使用免费公共 NTP，与权限请求/相机/定位并行，不等待卫星。
+    unawaited(_calibrateTimeWithNtp());
+    // 权限先统一请求一次，避免相机和定位两个插件同时弹系统权限框互相抢占。
+    // 权限完成后，相机、定位两条初始化链并发执行；地址解析由定位首点异步触发。
+    await _requestStartupPermissions();
+    await Future.wait([initializeLocation(), initializeCamera()]);
     _initializing = false;
     _initialized = true;
     notifyListeners();
@@ -189,6 +340,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
     CameraController? next;
     try {
+      // 权限由启动时的统一请求负责，这里只检查结果，避免相机插件在
+      // 启动并发期间再次弹权限框。若用户拒绝，则直接给出明确错误。
+      final cameraPermission = await Permission.camera.status;
+      _cameraPermissionStatus = _permissionLabel(cameraPermission);
+      if (!cameraPermission.isGranted) {
+        _cameraError = cameraPermission.isPermanentlyDenied
+            ? '相机权限被系统限制，请到系统设置中开启'
+            : '未获得相机权限，请允许后重试';
+        _cameraReady = false;
+        return;
+      }
+      final microphonePermission = await Permission.microphone.status;
+      _microphonePermissionStatus = _permissionLabel(microphonePermission);
+      final enableAudio = microphonePermission.isGranted;
+
       await _camera?.dispose();
       _camera = null;
       _cameraReady = false;
@@ -201,18 +367,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         (item) => item.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      // 优先申请录音权限以录制带声音的视频；如果用户拒绝麦克风，则自动退回
-      // 无声相机，不能因为麦克风权限导致拍照也不可用。
+      // 麦克风权限被拒绝时直接使用无声相机；不能因为麦克风导致拍照不可用。
       try {
         next = CameraController(
           back,
           ResolutionPreset.high,
-          enableAudio: true,
+          enableAudio: enableAudio,
         );
         await next.initialize();
       } on CameraException catch (error) {
         final audioDenied = error.code.toLowerCase().contains('audio');
-        if (!audioDenied) rethrow;
+        if (!audioDenied || !enableAudio) rethrow;
         await next?.dispose();
         next = CameraController(
           back,
@@ -330,10 +495,19 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------- 定位 ----------
 
-  LocationSettings get _locationSettings => LocationSettings(
-        accuracy: _highAccuracy ? LocationAccuracy.best : LocationAccuracy.medium,
-        distanceFilter: 0,
-      );
+  // ---------- 定位：多源并行、缓存、渐进精度、诊断 ----------
+
+  /// iOS/回退流：系统 CLLocationManager 高精度流。
+  LocationSettings get _locationSettings => const LocationSettings(
+    accuracy: LocationAccuracy.best,
+    distanceFilter: 0,
+  );
+
+  /// iOS 的第二路快速流。Android 使用原生 GPS / NETWORK / FUSED 三路。
+  LocationSettings get _fastLocationSettings => const LocationSettings(
+    accuracy: LocationAccuracy.medium,
+    distanceFilter: 0,
+  );
 
   Future<void> initializeLocation() async {
     if (_locationSettingUp) return;
@@ -343,31 +517,31 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
 
     try {
+      final permission = await Permission.locationWhenInUse.status;
+      _locationPermissionStatus = _permissionLabel(permission);
+      if (!permission.isGranted) {
+        _locationError = permission.isPermanentlyDenied
+            ? '定位权限已被拒绝，请到系统设置中开启'
+            : '未获得定位权限，无法记录真实地点';
+        _recordLocationLog('定位权限未授权：${permission.name}');
+        return;
+      }
+
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         _locationError = '系统定位服务未开启';
+        _recordLocationLog('系统定位服务未开启');
         return;
       }
 
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.deniedForever) {
-        _locationError = '定位权限已被拒绝，请到系统设置中开启';
-        return;
-      }
-      if (permission == LocationPermission.denied) {
-        _locationError = '未获得定位权限，无法记录真实地点';
-        return;
-      }
-
-      await _restartLocationUpdates();
-      unawaited(_refreshCurrentPosition());
-    } catch (_) {
+      await _startLocationSources();
+      await _loadLastKnownOnIos();
+      _recordLocationLog('定位已启动，权限=${permission.name}，模式=$_highAccuracy');
+    } catch (e) {
       if (!_locationReady) {
         _locationError = '定位不可用，请检查权限和系统定位开关';
       }
+      _recordLocationLog('定位启动失败：$e');
     } finally {
       _locationLoading = false;
       _locationSettingUp = false;
@@ -375,48 +549,238 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _restartLocationUpdates() async {
-    await _positionSub?.cancel();
-    _positionSub = null;
+  Future<void> _startLocationSources() async {
     if (!_realtime) {
       _updateHz = null;
       notifyListeners();
       return;
     }
-    _positionSub = Geolocator.getPositionStream(locationSettings: _locationSettings)
-        .listen(
-      _applyPosition,
-      onError: (_) {
-        if (!_locationReady) {
-          _locationError = '定位不可用，请检查权限和系统定位开关';
-          notifyListeners();
-        }
-      },
-      cancelOnError: false,
-    );
-  }
-
-  Future<void> _refreshCurrentPosition() async {
-    try {
-      final current = await Geolocator.getCurrentPosition(
-        locationSettings: _locationSettings,
-      ).timeout(const Duration(seconds: 15));
-      _applyPosition(current);
-    } catch (_) {
-      if (!_locationReady) {
-        notifyListeners();
-      }
+    _locationSessionStartedAt ??= DateTime.now();
+    if (Platform.isAndroid) {
+      await _startNativeLocationEngine();
+    } else {
+      await _startGeolocatorSources();
     }
   }
 
-  void _applyPosition(Position position) {
-    final now = DateTime.now().toUtc();
-    _position = position;
-    _receivedAt = now;
+  Future<void> _startNativeLocationEngine() async {
+    if (_nativeEngineRunning) return;
+    if (!_nativeSubscribed) {
+      _nativeLocationSub = _locationEvents.receiveBroadcastStream().listen(
+        _onNativeLocationEvent,
+        onError: (Object error, StackTrace stack) {
+          _handleLocationStreamError('native', error);
+        },
+        cancelOnError: false,
+      );
+      _nativeSubscribed = true;
+    }
+    final result = await _locationMethod.invokeMethod<Map<dynamic, dynamic>>(
+      'start',
+    );
+    if (result != null) {
+      _locationCapabilities = Map<dynamic, dynamic>.from(result);
+    }
+    _nativeEngineRunning = true;
+    _recordLocationLog(
+      '原生多源引擎启动：fine=${_locationCapabilities['fineGranted']} '
+      'coarse=${_locationCapabilities['coarseGranted']} '
+      'fused=${_locationCapabilities['fusedSource']}',
+    );
+    notifyListeners();
+  }
+
+  Future<void> _startGeolocatorSources() async {
+    await _positionSub?.cancel();
+    _positionSub = null;
+    await _fastPositionSub?.cancel();
+    _fastPositionSub = null;
+    _recordLocationLog('iOS/回退定位：启动高精度与快速两路 CLLocationManager');
+
+    _positionSub =
+        Geolocator.getPositionStream(
+          locationSettings: _locationSettings,
+        ).listen(
+          (position) {
+            _handleIncomingFix(
+              LocationFix.fromGeolocator(
+                latitude: position.latitude,
+                longitude: position.longitude,
+                accuracy: position.accuracy,
+                altitude: position.hasAltitude ? position.altitude : null,
+                speed: position.hasSpeed ? position.speed : null,
+                bearing: position.heading,
+                timestamp: position.timestamp,
+                provider: 'gps',
+              ),
+            );
+          },
+          onError: (Object error) => _handleLocationStreamError('gps', error),
+          cancelOnError: false,
+        );
+
+    _fastPositionSub =
+        Geolocator.getPositionStream(
+          locationSettings: _fastLocationSettings,
+        ).listen(
+          (position) {
+            _handleIncomingFix(
+              LocationFix.fromGeolocator(
+                latitude: position.latitude,
+                longitude: position.longitude,
+                accuracy: position.accuracy,
+                altitude: position.hasAltitude ? position.altitude : null,
+                speed: position.hasSpeed ? position.speed : null,
+                bearing: position.heading,
+                timestamp: position.timestamp,
+                provider: 'fused',
+              ),
+            );
+          },
+          onError: (Object error) => _handleLocationStreamError('fused', error),
+          cancelOnError: false,
+        );
+  }
+
+  Future<void> _loadLastKnownOnIos() async {
+    if (Platform.isAndroid) return;
+    try {
+      final cached = await Geolocator.getLastKnownPosition();
+      if (cached != null) {
+        _handleIncomingFix(
+          LocationFix.fromGeolocator(
+            latitude: cached.latitude,
+            longitude: cached.longitude,
+            accuracy: cached.accuracy,
+            altitude: cached.hasAltitude ? cached.altitude : null,
+            speed: cached.hasSpeed ? cached.speed : null,
+            bearing: cached.heading,
+            timestamp: cached.timestamp,
+            provider: 'cache',
+            cached: true,
+          ),
+        );
+      }
+    } catch (_) {
+      // 没有缓存或系统拒绝时忽略，不影响实时定位。
+    }
+  }
+
+  Future<void> _stopLocationSources() async {
+    await _positionSub?.cancel();
+    _positionSub = null;
+    await _fastPositionSub?.cancel();
+    _fastPositionSub = null;
+    if (Platform.isAndroid && _nativeEngineRunning) {
+      try {
+        await _locationMethod.invokeMethod<void>('stop');
+      } catch (_) {
+        // 原生通道已销毁（例如测试/引擎回收）时忽略。
+      }
+      _nativeEngineRunning = false;
+    }
+    _updateHz = null;
+    notifyListeners();
+  }
+
+  void _handleIncomingFix(LocationFix fix) {
+    if (!fix.isValidCoordinate) {
+      _recordLocationLog(
+        '丢弃无效坐标 provider=${fix.provider} lat=${fix.latitude} lng=${fix.longitude}',
+      );
+      return;
+    }
+    if (fix.cached || fix.ageMs > _liveMaxAgeMs) {
+      _considerCachedFix(fix);
+      return;
+    }
+    _applyLiveFix(fix);
+  }
+
+  void _considerCachedFix(LocationFix fix) {
+    final ageSeconds = (fix.ageMs / 1000).ceil();
+    _cacheAgeSeconds = ageSeconds;
+    final accuracy = fix.accuracy;
+    final validAge = fix.ageMs <= _cacheMaxAge.inMilliseconds;
+    final validAccuracy =
+        accuracy != null && accuracy > 0 && accuracy <= _cacheMaxAccuracyMeters;
+
+    if (_liveFixReceived) {
+      _cacheDecision = '已有实时定位，缓存忽略';
+      return;
+    }
+    if (!validAge || !validAccuracy) {
+      _cacheDecision = !validAge
+          ? '缓存过期（${ageSeconds}s）'
+          : '缓存精度不足（${accuracy?.toStringAsFixed(1) ?? '未知'}m）';
+      _recordLocationLog(
+        '缓存被拒绝 provider=${fix.provider} age=${ageSeconds}s '
+        'acc=${accuracy?.toStringAsFixed(1) ?? '未知'}m',
+      );
+      return;
+    }
+    final currentAccuracy = _position?.accuracy;
+    if (currentAccuracy != null && accuracy >= currentAccuracy - 0.01) {
+      _cacheDecision = '已有更优缓存，忽略';
+      return;
+    }
+
+    _cacheAccepted = true;
+    _cacheDecision = '有效缓存（${ageSeconds}s，±${accuracy.toStringAsFixed(1)}m）';
+    _currentLocationCached = true;
+    _currentProvider = fix.provider;
+    _firstUsableLatencyMs ??= _latencyMs();
+    final cachedFix = fix.copyWith(cached: true);
+    _position = cachedFix;
+    _receivedAt = DateTime.now().toUtc();
     _locationReady = true;
     _locationError = null;
-    _timeOffsetSeconds =
-        now.difference(position.timestamp.toUtc()).inMilliseconds / 1000;
+    _recordLocationLog(
+      '采用缓存 provider=${fix.provider} age=${ageSeconds}s '
+      'acc=${accuracy.toStringAsFixed(1)}m（不是实时定位，不用于对时）',
+    );
+    notifyListeners();
+  }
+
+  void _applyLiveFix(LocationFix fix) {
+    if (_liveFixReceived && !_shouldReplaceWithLive(fix)) {
+      return;
+    }
+    final firstLive = !_liveFixReceived;
+    final now = DateTime.now().toUtc();
+    _position = fix;
+    _receivedAt = now;
+    _liveFixReceived = true;
+    _locationReady = true;
+    _locationError = null;
+    _currentLocationCached = false;
+    _currentProvider = fix.provider;
+    _lastLiveAppliedAt = now;
+    _firstUsableLatencyMs ??= _latencyMs();
+    _firstLiveFixLatencyMs ??= _latencyMs();
+    _cacheDecision = '已切换实时定位';
+
+    // Position 的 timestamp 是定位源生成时间，ageMs 是单调时钟计算的年龄。
+    // 用“接收时间 - 定位时间 - 年龄”估算手机时钟偏差，避免把网络定位延迟算成时间误差。
+    if (fix.hasReliableTimestamp) {
+      if (!_sntpCalibrated) {
+        final clockOffset =
+            now.difference(fix.timestamp.toUtc()) -
+            Duration(milliseconds: fix.ageMs);
+        _timeOffsetSeconds = clockOffset.inMilliseconds / 1000.0;
+      }
+      _timeCalibrationInvalid = false;
+    } else {
+      // 模拟器/测试 Provider 常返回 1970 时间戳；绝不把这种值写进时间偏差。
+      if (!_sntpCalibrated) {
+        _timeCalibrationInvalid = true;
+        _recordLocationLog(
+          '定位时间戳不可靠，跳过时间校准：${fix.timestamp.toIso8601String()}',
+        );
+      } else {
+        _recordLocationLog('定位时间戳不可靠，但已有 NTP 对时，忽略');
+      }
+    }
 
     final previous = _lastPositionReceivedAt;
     if (previous != null) {
@@ -426,24 +790,143 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     _lastPositionReceivedAt = now;
+    _recordLocationLog(
+      '${firstLive ? '首次实时定位' : '精度更新'} provider=${fix.provider} '
+      'lat=${fix.latitude.toStringAsFixed(6)} lng=${fix.longitude.toStringAsFixed(6)} '
+      'acc=${fix.accuracy?.toStringAsFixed(1) ?? '未知'}m age=${fix.ageMs}ms '
+      'first=${_firstLiveFixLatencyMs ?? '—'}ms '
+      'sats=${_satellitesUsed ?? '—'}/${_satellitesTotal ?? '—'}',
+    );
     notifyListeners();
+    _maybeStartGeocoding(fix);
+  }
 
-    _maybeStartGeocoding(position);
+  bool _shouldReplaceWithLive(LocationFix candidate) {
+    final current = _position;
+    if (current == null) return true;
+    final newAccuracy = candidate.accuracy;
+    final currentAccuracy = current.accuracy;
+    if (newAccuracy == null) return false;
+    if (currentAccuracy == null) return true;
+    if (newAccuracy < currentAccuracy - 0.5) return true;
+    final sinceApplied = _lastLiveAppliedAt == null
+        ? const Duration(hours: 1)
+        : DateTime.now().difference(_lastLiveAppliedAt!);
+    // 同一 Provider 的连续结果允许精度轻微波动，保持 GPS/北斗连续刷新；
+    // 不同 Provider 只有在结果明显更优或当前结果较旧时才替换，避免网络粗定位盖掉卫星结果。
+    if (sinceApplied.inSeconds >= 1 &&
+        candidate.provider == current.provider &&
+        newAccuracy <= currentAccuracy * 1.25) {
+      return true;
+    }
+    return sinceApplied.inSeconds >= 10 &&
+        newAccuracy <= currentAccuracy * 1.25;
+  }
+
+  int? _latencyMs() {
+    final start = _locationSessionStartedAt;
+    if (start == null) return null;
+    return DateTime.now().difference(start).inMilliseconds;
+  }
+
+  void _onNativeLocationEvent(dynamic event) {
+    if (event is! Map) return;
+    final raw = Map<dynamic, dynamic>.from(event);
+    switch (raw['type']) {
+      case 'fix':
+        try {
+          _handleIncomingFix(LocationFix.fromNative(raw));
+        } catch (e) {
+          _recordLocationLog('解析定位事件失败：$e');
+        }
+        break;
+      case 'satellites':
+        final total = (raw['total'] as num?)?.toInt();
+        final used = (raw['used'] as num?)?.toInt();
+        if (total != _satellitesTotal || used != _satellitesUsed) {
+          _satellitesTotal = total;
+          _satellitesUsed = used;
+          _recordLocationLog('卫星数量 total=${total ?? '—'} used=${used ?? '—'}');
+          notifyListeners();
+        }
+        break;
+      case 'status':
+        final provider = (raw['provider'] as String?) ?? 'unknown';
+        final status = (raw['status'] as String?) ?? 'unknown';
+        final message = raw['message'] as String?;
+        _providerStatus[provider] = status;
+        if (status == 'error' ||
+            status == 'permission' ||
+            status == 'unavailable') {
+          _lastProviderError =
+              '$provider=$status${message == null ? '' : ' ($message)'}';
+        }
+        _recordLocationLog(
+          '源状态 $provider=$status${message == null ? '' : ' $message'}',
+        );
+        notifyListeners();
+        break;
+    }
+  }
+
+  void _handleLocationStreamError(String provider, Object error) {
+    _recordLocationLog('定位流错误 $provider：$error');
+    if (!_locationReady && _locationError == null) {
+      _locationError = '定位不可用，请检查权限和系统定位开关';
+    }
+    notifyListeners();
+  }
+
+  void _recordLocationLog(String message) {
+    final now = DateTime.now();
+    final stamp =
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}:'
+        '${now.second.toString().padLeft(2, '0')}.'
+        '${now.millisecond.toString().padLeft(3, '0')}';
+    final line = '$stamp $message';
+    _locationLogs.add(line);
+    if (_locationLogs.length > 80) {
+      _locationLogs.removeAt(0);
+    }
+    debugPrint('【定位诊断】$line');
+  }
+
+  String _permissionLabel(PermissionStatus status) {
+    if (status.isGranted) return '已授权';
+    if (status.isLimited) return '有限授权';
+    if (status.isPermanentlyDenied) return '永久拒绝';
+    if (status.isRestricted) return '受限';
+    if (status.isDenied) return '未授权';
+    return status.name;
+  }
+
+  Future<void> _requestStartupPermissions() async {
+    final statuses = await [
+      Permission.locationWhenInUse,
+      Permission.camera,
+      Permission.microphone,
+    ].request();
+    final location =
+        statuses[Permission.locationWhenInUse] ?? PermissionStatus.denied;
+    final camera = statuses[Permission.camera] ?? PermissionStatus.denied;
+    final microphone =
+        statuses[Permission.microphone] ?? PermissionStatus.denied;
+    _locationPermissionStatus = _permissionLabel(location);
+    _cameraPermissionStatus = _permissionLabel(camera);
+    _microphonePermissionStatus = _permissionLabel(microphone);
+    _recordLocationLog(
+      '权限请求：定位=${location.name} 相机=${camera.name} 麦克风=${microphone.name}',
+    );
+    notifyListeners();
   }
 
   Future<void> setHighAccuracy(bool value) async {
-    if (_highAccuracy == value) return;
+    // 多源引擎始终同时运行 GPS/网络/融合，不再通过关闭 GPS 来“换速度”。
+    // 保留该方法避免旧入口编译失败，但不会停止任何定位源。
     _highAccuracy = value;
     notifyListeners();
-    if (_locationSettingUp) return;
-    try {
-      // 即使还没有拿到第一点，也要按新的精度模式重启定位请求，
-      // 这样启动页的“快速定位”才能真正缩短等待时间。
-      await _restartLocationUpdates();
-      unawaited(_refreshCurrentPosition());
-    } catch (_) {
-      // 保持上一次可用结果，下一次定位时重试。
-    }
+    _recordLocationLog('精度模式标记=$value（多源保持运行）');
   }
 
   Future<void> setRealtime(bool value) async {
@@ -451,30 +934,84 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _realtime = value;
     notifyListeners();
     if (!value) {
-      await _positionSub?.cancel();
-      _positionSub = null;
+      await _stopLocationSources();
       _updateHz = null;
       notifyListeners();
       return;
     }
     try {
-      await _restartLocationUpdates();
-      unawaited(_refreshCurrentPosition());
+      await initializeLocation();
     } catch (_) {
       // 保持上一次可用结果，下一次定位时重试。
     }
   }
 
-  Future<void> recalibrateTime() async {
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: _locationSettings,
-    ).timeout(const Duration(seconds: 12));
-    _applyPosition(position);
+  Future<bool> _calibrateTimeWithNtp() {
+    final inFlight = _sntpFuture;
+    if (inFlight != null) return inFlight;
+    final future = _runNtpCalibration();
+    _sntpFuture = future;
+    unawaited(
+      future.then((_) {
+        if (identical(_sntpFuture, future)) _sntpFuture = null;
+      }),
+    );
+    return future;
   }
 
-  // ---------- 地址解析（系统 Geocoder，免费、无 API Key） ----------
+  Future<bool> _runNtpCalibration() async {
+    _recordLocationLog('NTP 对时开始（免费公共服务器）');
+    try {
+      final result = await SntpClient.query();
+      if (result == null) {
+        _recordLocationLog('NTP 对时失败，继续等待实时定位时间戳');
+        return false;
+      }
+      _sntpCalibrated = true;
+      _sntpServer = result.server;
+      _timeOffsetSeconds = result.deviceAhead.inMilliseconds / 1000.0;
+      _timeCalibrationInvalid = false;
+      _recordLocationLog(
+        'NTP 对时完成 server=${result.server} 设备快=${result.deviceAhead.inMilliseconds}ms',
+      );
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _recordLocationLog('NTP 对时异常：$e');
+      return false;
+    }
+  }
 
-  void _maybeStartGeocoding(Position position) {
+  Future<void> recalibrateTime() async {
+    if (await _calibrateTimeWithNtp()) {
+      return;
+    }
+    if (_sntpCalibrated) {
+      throw StateError('NTP 暂不可用，保留上次对时结果');
+    }
+    final fix = _position;
+    if (fix == null || !_liveFixReceived) {
+      throw StateError('等待实时定位后再校准时间');
+    }
+    if (!fix.hasReliableTimestamp) {
+      _timeCalibrationInvalid = true;
+      notifyListeners();
+      throw StateError('定位时间戳不可靠，无法校准时间');
+    }
+    final now = DateTime.now().toUtc();
+    final clockOffset =
+        now.difference(fix.timestamp.toUtc()) -
+        Duration(milliseconds: fix.ageMs);
+    _timeOffsetSeconds = clockOffset.inMilliseconds / 1000.0;
+    _recordLocationLog(
+      '手动时间校准 provider=${fix.provider} offset=${_timeOffsetSeconds!.toStringAsFixed(3)}s',
+    );
+    notifyListeners();
+  }
+
+  // ---------- 地址解析（系统 Geocoder 优先，OSM Photon 免费备用） ----------
+
+  void _maybeStartGeocoding(LocationFix position) {
     if (_geocodingInFlight) return;
     final now = DateTime.now();
     final lastLat = _lastGeocodeLatitude;
@@ -487,7 +1024,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         position.longitude,
       );
       final elapsed = now.difference(_lastGeocodeAt!);
-      if (distance < 30 && elapsed.inSeconds < 20) return;
+      if (distance < 30) {
+        // 地址已经成功后，原地刷新无需反复请求；失败时才每 30 秒重试一次。
+        if (addressReady) return;
+        if (elapsed.inSeconds < 30) return;
+      }
     }
     unawaited(_resolveAddress(position.latitude, position.longitude));
   }
@@ -496,9 +1037,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _geocodingInFlight = true;
     _addressLoading = true;
     _addressError = null;
+    _addressSource = null;
+    _addressElapsedMs = null;
+    _addressFallbackError = null;
     notifyListeners();
+    final total = Stopwatch()..start();
 
+    var primaryAddress = '';
+    var primaryElapsedMs = 0;
+    var primaryError = '';
     try {
+      primaryElapsedMs = 0;
       // geocoding 5.1.x 的 Android 实现把 Locale.toString() 交给
       // Locale.forLanguageTag。Locale('zh', 'CN').toString() 是 "zh_CN"，
       // 下划线不是合法的 BCP 47 标签，系统会退回到设备语言（常见为英文）。
@@ -506,42 +1055,134 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       // iOS 的 Locale(identifier:) 也能识别该形式。
       const chineseLocale = Locale('zh-CN');
       final geocoding = Geocoding(locale: chineseLocale);
+      final stopwatch = Stopwatch()..start();
       final placemarks = await geocoding
-          .placemarkFromCoordinates(
-            latitude,
-            longitude,
-            locale: chineseLocale,
-          )
-          .timeout(const Duration(seconds: 8));
-      String address = '';
-      String fallback = '';
+          .placemarkFromCoordinates(latitude, longitude, locale: chineseLocale)
+          .timeout(const Duration(seconds: 3));
+      primaryElapsedMs = stopwatch.elapsedMilliseconds;
+      var fallback = '';
       for (final placemark in placemarks) {
         final candidate = formatPlacemarkAddress(placemark);
         if (candidate.isEmpty) continue;
         if (fallback.isEmpty) fallback = candidate;
         if (containsChinese(candidate)) {
-          address = candidate;
+          primaryAddress = candidate;
           break;
         }
       }
-      if (address.isEmpty) address = fallback;
-      if (address.isNotEmpty) {
-        _baseAddress = address;
-        _baseAddressLatitude = latitude;
-        _baseAddressLongitude = longitude;
-        _addressError = null;
-      } else {
-        _addressError = '未找到对应地址';
+      if (primaryAddress.isEmpty) primaryAddress = fallback;
+    } catch (e) {
+      primaryElapsedMs = total.elapsedMilliseconds;
+      primaryError = '$e';
+    }
+    _recordLocationLog(
+      '地址主解析 系统Geocoder 耗时=${primaryElapsedMs}ms '
+      '结果=${primaryAddress.isEmpty ? '空' : (containsChinese(primaryAddress) ? '中文' : '非中文')}'
+      '${primaryError.isEmpty ? '' : ' 错误=$primaryError'}',
+    );
+
+    var address = primaryAddress;
+    String? source = primaryAddress.isNotEmpty ? '系统 Geocoder' : null;
+
+    // 系统 Geocoder 失败、超时，或只返回非中文地址时，尝试免费 OSM Photon 备用服务。
+    if (address.isEmpty || !containsChinese(address)) {
+      try {
+        final fallback = await _photonReverse(
+          latitude,
+          longitude,
+        ).timeout(const Duration(seconds: 5));
+        if (fallback.isNotEmpty) {
+          if (address.isEmpty || containsChinese(fallback)) {
+            address = fallback;
+            source = 'OSM Photon';
+          }
+        } else {
+          _addressFallbackError = 'OSM 无结果';
+        }
+      } catch (e) {
+        _addressFallbackError = '$e';
       }
-    } catch (_) {
+      _recordLocationLog(
+        '地址备用解析 结果=${_addressFallbackError ?? (address.isEmpty ? '空' : '有')} '
+        '总耗时=${total.elapsedMilliseconds}ms',
+      );
+    }
+
+    _addressElapsedMs = total.elapsedMilliseconds;
+    if (address.isNotEmpty) {
+      _baseAddress = address;
+      _baseAddressLatitude = latitude;
+      _baseAddressLongitude = longitude;
+      _addressError = null;
+      _addressSource = source;
+    } else {
+      _addressFallbackError = _addressFallbackError ?? primaryError;
       _addressError = '地址解析失败，可手动补充';
+      _addressSource = null;
+    }
+
+    _geocodingInFlight = false;
+    _addressLoading = false;
+    _lastGeocodeAt = DateTime.now();
+    _lastGeocodeLatitude = latitude;
+    _lastGeocodeLongitude = longitude;
+    notifyListeners();
+  }
+
+  Future<String> _photonReverse(double latitude, double longitude) async {
+    final last = _lastFallbackRequestAt;
+    if (last != null) {
+      final wait =
+          const Duration(milliseconds: 1100) - DateTime.now().difference(last);
+      if (!wait.isNegative) {
+        await Future<void>.delayed(wait);
+      }
+    }
+    _lastFallbackRequestAt = DateTime.now();
+
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    try {
+      final uri = Uri.https('photon.komoot.io', '/reverse', {
+        'lat': latitude.toStringAsFixed(6),
+        'lon': longitude.toStringAsFixed(6),
+        'limit': '1',
+      });
+      final request = await client
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 3));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'ZerocamFreeCamera/1.2.0 (https://github.com/input111/Zerocam)',
+      );
+      request.headers.set(HttpHeaders.acceptLanguageHeader, 'zh-CN,zh;q=0.9');
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) return '';
+      final features = decoded['features'];
+      if (features is List && features.isNotEmpty) {
+        final first = features.first;
+        if (first is Map) {
+          final properties = first['properties'];
+          if (properties is Map) {
+            final formatted = formatPhotonAddress(
+              Map<String, dynamic>.from(properties),
+            );
+            if (formatted.isNotEmpty) return formatted;
+          }
+        }
+      }
+      return '';
     } finally {
-      _geocodingInFlight = false;
-      _addressLoading = false;
-      _lastGeocodeAt = DateTime.now();
-      _lastGeocodeLatitude = latitude;
-      _lastGeocodeLongitude = longitude;
-      notifyListeners();
+      client.close(force: true);
     }
   }
 
@@ -554,7 +1195,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     const earthRadius = 6371000.0;
     final dLat = (latitude2 - latitude1) * math.pi / 180;
     final dLng = (longitude2 - longitude1) * math.pi / 180;
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
         math.cos(latitude1 * math.pi / 180) *
             math.cos(latitude2 * math.pi / 180) *
             math.sin(dLng / 2) *
@@ -656,14 +1298,18 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final id = templateId ?? active.templateId;
     final definition = templateById(id);
     final isActive = id == active.templateId;
-    final overrides =
-        applyOverrides && advancedEnabled ? shotOverrides : null;
-    final resolvedName = overrides?.templateName ??
+    final overrides = applyOverrides && advancedEnabled ? shotOverrides : null;
+    final resolvedName =
+        overrides?.templateName ??
         name ??
         (isActive ? active.name : definition.name);
-    final resolvedFields = fields ??
-        (isActive ? active.fields : Map<FieldKey, bool>.from(definition.defaultFields));
-    final resolvedContent = content ??
+    final resolvedFields =
+        fields ??
+        (isActive
+            ? active.fields
+            : Map<FieldKey, bool>.from(definition.defaultFields));
+    final resolvedContent =
+        content ??
         _templateContent[id] ??
         TemplateContent.fromDefinition(definition);
     return WatermarkData(
@@ -704,10 +1350,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> recheckEnvironment() async {
-    await initializeCamera();
-    await initializeLocation();
+    await _requestStartupPermissions();
+    await Future.wait([initializeCamera(), initializeLocation()]);
     final position = _position;
-    if (position != null && !addressReady) {
+    // 缓存只用于先显示坐标，不拿缓存虚假地对时或解析地址；收到实时定位后再解析。
+    if (position != null &&
+        _liveFixReceived &&
+        !addressReady &&
+        !_geocodingInFlight) {
       unawaited(_resolveAddress(position.latitude, position.longitude));
     }
   }
@@ -721,6 +1371,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      // 后台不保留任何定位监听，避免 GPS/网络 Provider 持续耗电。
+      final hadActiveLocation =
+          _realtime &&
+          (_nativeEngineRunning ||
+              _positionSub != null ||
+              _fastPositionSub != null);
+      if (hadActiveLocation && !_locationWasActiveBeforePause) {
+        _locationWasActiveBeforePause = true;
+        _recordLocationLog('进入后台，停止定位源');
+        unawaited(_stopLocationSources());
+      }
       // 相机资源不能在后台占用；回到前台后如果之前是就绪状态，则自动重新初始化。
       if (_camera != null || _cameraReady) {
         _cameraReadyBeforePause = _cameraReady;
@@ -731,6 +1392,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
         _cameraReadyBeforePause = false;
         unawaited(initializeCamera());
       }
+      if (_locationWasActiveBeforePause && _realtime) {
+        _locationWasActiveBeforePause = false;
+        _recordLocationLog('回到前台，重新启动定位源');
+        unawaited(initializeLocation());
+      }
     }
   }
 
@@ -738,6 +1404,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _positionSub?.cancel();
+    _fastPositionSub?.cancel();
+    _nativeLocationSub?.cancel();
+    if (Platform.isAndroid && _nativeEngineRunning) {
+      unawaited(_locationMethod.invokeMethod<void>('stop'));
+    }
     _camera?.dispose();
     super.dispose();
   }

@@ -32,21 +32,21 @@ class WatermarkData {
   bool get isYuanDao => templateId == 'yuandao';
 
   Map<String, dynamic> toJson() => {
-        'templateId': templateId,
-        'templateName': templateName,
-        'fields': {
-          for (final key in FieldKey.values) key.name: fields[key] ?? false,
-        },
-        'project': project,
-        'remark': remark,
-        'weather': weather,
-        'time': time.toIso8601String(),
-        'address': address,
-        'latitude': latitude,
-        'longitude': longitude,
-        'accuracy': accuracy,
-        'altitude': altitude,
-      };
+    'templateId': templateId,
+    'templateName': templateName,
+    'fields': {
+      for (final key in FieldKey.values) key.name: fields[key] ?? false,
+    },
+    'project': project,
+    'remark': remark,
+    'weather': weather,
+    'time': time.toIso8601String(),
+    'address': address,
+    'latitude': latitude,
+    'longitude': longitude,
+    'accuracy': accuracy,
+    'altitude': altitude,
+  };
 
   static WatermarkData? fromJson(dynamic raw) {
     if (raw is! Map) return null;
@@ -97,11 +97,11 @@ class CaptureSnapshot {
   final DateTime? positionTimestamp;
 
   Map<String, dynamic> toJson() => {
-        'watermark': watermark.toJson(),
-        'timeOffsetSeconds': timeOffsetSeconds,
-        'imagePath': imagePath,
-        'positionTimestamp': positionTimestamp?.toIso8601String(),
-      };
+    'watermark': watermark.toJson(),
+    'timeOffsetSeconds': timeOffsetSeconds,
+    'imagePath': imagePath,
+    'positionTimestamp': positionTimestamp?.toIso8601String(),
+  };
 
   static CaptureSnapshot? fromJson(dynamic raw) {
     if (raw is! Map) return null;

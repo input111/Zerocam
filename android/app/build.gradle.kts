@@ -40,6 +40,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // 仅用于尝试系统 Google Play Services 融合定位；没有 GMS 的设备会优雅降级到 GPS/网络 Provider。
+    implementation("com.google.android.gms:play-services-location:21.2.0")
+}
+
 flutter {
     source = "../.."
 }

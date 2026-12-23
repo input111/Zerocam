@@ -63,12 +63,7 @@ class AppIconButton extends StatelessWidget {
 }
 
 class AppTopBar extends StatelessWidget {
-  const AppTopBar({
-    super.key,
-    required this.title,
-    this.onBack,
-    this.trailing,
-  });
+  const AppTopBar({super.key, required this.title, this.onBack, this.trailing});
 
   final String title;
   final VoidCallback? onBack;
@@ -129,13 +124,21 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = ButtonStyle(
       minimumSize: const WidgetStatePropertyAll(Size(0, 50)),
-      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 20),
+      ),
       shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.md)),
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
       ),
       elevation: const WidgetStatePropertyAll(0),
       textStyle: const WidgetStatePropertyAll(
-        TextStyle(fontSize: 14, fontWeight: FontWeight.w500, letterSpacing: 0.1),
+        TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.1,
+        ),
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
@@ -159,7 +162,10 @@ class AppButton extends StatelessWidget {
         ? SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2, color: progressColor),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: progressColor,
+            ),
           )
         : (icon != null ? Icon(icon, size: 18) : null);
     final leadingAfter = iconAfter && !loading;
@@ -296,10 +302,7 @@ class AppDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      height: 1,
-      child: ColoredBox(color: AppColors.line),
-    );
+    return const SizedBox(height: 1, child: ColoredBox(color: AppColors.line));
   }
 }
 
@@ -423,18 +426,22 @@ class AppSearchField extends StatelessWidget {
               onChanged: onChanged,
               textInputAction: TextInputAction.search,
               style: const TextStyle(fontSize: 14, color: AppColors.text),
-              decoration: InputDecoration.collapsed(
-                hintText: hintText,
-                hintStyle: const TextStyle(fontSize: 14, color: AppColors.faint),
-              ).copyWith(
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-              ),
+              decoration:
+                  InputDecoration.collapsed(
+                    hintText: hintText,
+                    hintStyle: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.faint,
+                    ),
+                  ).copyWith(
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                  ),
             ),
           ),
         ],
@@ -472,7 +479,10 @@ class AppPageTitle extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     subtitle!,
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.muted,
+                    ),
                   ),
                 ],
               ],

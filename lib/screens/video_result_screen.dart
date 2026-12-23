@@ -150,8 +150,9 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         renderObject.size.width <= 0) {
       return null;
     }
-    final pixelRatio =
-        (targetWidth / renderObject.size.width).clamp(1.0, 6.0).toDouble();
+    final pixelRatio = (targetWidth / renderObject.size.width)
+        .clamp(1.0, 6.0)
+        .toDouble();
     final image = await renderObject.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
@@ -176,8 +177,9 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         '[base][wm]overlay=0:0:format=auto,format=yuv420p[v]';
     // 短视频给 20 秒；长视频按比例放宽。硬件编码器在个别设备/模拟器上会卡住，
     // 超时后取消会话并自动回退到软件 MPEG-4，避免结果页无限等待。
-    final timeoutSeconds =
-        (widget.request.duration.inSeconds * 2 + 20).clamp(20, 600).toInt();
+    final timeoutSeconds = (widget.request.duration.inSeconds * 2 + 20)
+        .clamp(20, 600)
+        .toInt();
     for (final encoder in encoders) {
       final output = File(outputPath);
       if (await output.exists()) {
@@ -340,7 +342,13 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (done) ..._buildDone() else if (error != null) ..._buildError(error) else if (rawReady) ..._buildProcessing() else
+                  if (done)
+                    ..._buildDone()
+                  else if (error != null)
+                    ..._buildError(error)
+                  else if (rawReady)
+                    ..._buildProcessing()
+                  else
                     const _VideoPlaceholder(
                       icon: Icons.hourglass_empty,
                       text: '正在准备录像…',
@@ -370,11 +378,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         children: [
           Padding(
             padding: EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.lock_outline,
-              size: 20,
-              color: AppColors.accent,
-            ),
+            child: Icon(Icons.lock_outline, size: 20, color: AppColors.accent),
           ),
           SizedBox(width: 10),
           Expanded(
@@ -438,7 +442,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
               children: [
                 _DataValue(address),
                 _DataSub(
-                  watermark.address.isEmpty ? '可在定位与时间页补充' : '系统 Geocoder 解析',
+                  watermark.address.isEmpty ? '可在定位与时间页补充' : '系统/OSM 地址解析',
                 ),
               ],
             ),
@@ -462,9 +466,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
             const AppDivider(),
             _DataRow(
               label: '海拔',
-              children: [
-                _DataValue(formatAltitude(watermark.altitude)),
-              ],
+              children: [_DataValue(formatAltitude(watermark.altitude))],
             ),
             const AppDivider(),
             _DataRow(
@@ -552,10 +554,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
 
   List<Widget> _buildError(String error) {
     return [
-      _VideoPlaceholder(
-        icon: Icons.error_outline,
-        text: error,
-      ),
+      _VideoPlaceholder(icon: Icons.error_outline, text: error),
       const SizedBox(height: 12),
       const Text(
         '原始录像仍保留在临时目录，重新录制一段即可继续使用水印录像。',
@@ -607,11 +606,7 @@ class _VideoResultScreenState extends State<VideoResultScreen> {
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-          child: AppButton(
-            label: '重新拍摄',
-            block: true,
-            onPressed: _leave,
-          ),
+          child: AppButton(label: '重新拍摄', block: true, onPressed: _leave),
         ),
       );
     }
@@ -861,11 +856,7 @@ class _DataValue extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.right,
-      style: const TextStyle(
-        fontSize: 13,
-        color: AppColors.text,
-        height: 1.5,
-      ),
+      style: const TextStyle(fontSize: 13, color: AppColors.text, height: 1.5),
     );
   }
 }

@@ -32,9 +32,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: WatermarkSettingsSheet(controller: controller),
-        ),
+        home: Scaffold(body: WatermarkSettingsSheet(controller: controller)),
       ),
     );
     await tester.pumpAndSettle();

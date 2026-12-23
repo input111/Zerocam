@@ -94,10 +94,10 @@ class TemplateContent {
   }
 
   Map<String, dynamic> toJson() => {
-        'project': project,
-        'remark': remark,
-        'weather': weather,
-      };
+    'project': project,
+    'remark': remark,
+    'weather': weather,
+  };
 }
 
 class ActiveTemplate {
@@ -113,10 +113,7 @@ class ActiveTemplate {
 
   TemplateDefinition get definition => templateById(templateId);
 
-  ActiveTemplate copyWith({
-    String? name,
-    Map<FieldKey, bool>? fields,
-  }) {
+  ActiveTemplate copyWith({String? name, Map<FieldKey, bool>? fields}) {
     return ActiveTemplate(
       templateId: templateId,
       name: name ?? this.name,
@@ -125,12 +122,12 @@ class ActiveTemplate {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': templateId,
-        'name': name,
-        'fields': {
-          for (final key in FieldKey.values) key.name: fields[key] ?? false,
-        },
-      };
+    'id': templateId,
+    'name': name,
+    'fields': {
+      for (final key in FieldKey.values) key.name: fields[key] ?? false,
+    },
+  };
 
   static ActiveTemplate fromJson(
     Map<String, dynamic> json, {
@@ -145,9 +142,12 @@ class ActiveTemplate {
     final rawFields = json['fields'];
     final fields = <FieldKey, bool>{};
     for (final key in FieldKey.values) {
-      final rawValue =
-          rawFields is Map ? rawFields[key.name] : definition.defaultFields[key];
-      fields[key] = rawValue is bool ? rawValue : (definition.defaultFields[key] ?? false);
+      final rawValue = rawFields is Map
+          ? rawFields[key.name]
+          : definition.defaultFields[key];
+      fields[key] = rawValue is bool
+          ? rawValue
+          : (definition.defaultFields[key] ?? false);
     }
     return ActiveTemplate(
       templateId: id,
@@ -180,7 +180,9 @@ TemplateDefinition? templateByIdOrNull(String id) {
 }
 
 TemplateDefinition templateById(String id) {
-  return templateByIdOrNull(id) ?? templateByIdOrNull('engineering') ?? kTemplates.first;
+  return templateByIdOrNull(id) ??
+      templateByIdOrNull('engineering') ??
+      kTemplates.first;
 }
 
 String fieldLabel(FieldKey key, {bool isYuanDao = false}) {

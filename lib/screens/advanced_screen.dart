@@ -83,7 +83,8 @@ class _AdvancedScreenState extends State<AdvancedScreen> {
                         AppSwitch(
                           value: enabled,
                           semanticLabel: '启用水印编辑',
-                          onChanged: (value) => _toggleAdvanced(controller, value),
+                          onChanged: (value) =>
+                              _toggleAdvanced(controller, value),
                         ),
                       ],
                     ),

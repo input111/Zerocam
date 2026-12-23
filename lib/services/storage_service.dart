@@ -101,14 +101,11 @@ class StorageService {
     return _prefs.setBool(_officialDefaultSeededKey, value);
   }
 
-  Future<void> saveTemplateContents(
-    Map<String, TemplateContent> contents,
-  ) {
+  Future<void> saveTemplateContents(Map<String, TemplateContent> contents) {
     return _prefs.setString(
       _templateContentKey,
       jsonEncode({
-        for (final entry in contents.entries)
-          entry.key: entry.value.toJson(),
+        for (final entry in contents.entries) entry.key: entry.value.toJson(),
       }),
     );
   }
