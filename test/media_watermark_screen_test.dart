@@ -34,6 +34,9 @@ void main() {
     expect(find.text('选择图片'), findsOneWidget);
     expect(find.text('水印模板'), findsOneWidget);
     expect(find.text('获取当前位置信息'), findsOneWidget);
+    expect(find.text('水印选项'), findsOneWidget);
+    expect(find.text('显示水印标题'), findsOneWidget);
+    expect(find.text('显示海拔'), findsOneWidget);
     expect(find.text('水印标题'), findsOneWidget);
     expect(find.text('详细地址'), findsOneWidget);
     expect(find.text('纬度'), findsOneWidget);

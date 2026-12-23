@@ -18,6 +18,7 @@ import '../models/watermark_data.dart';
 import '../utils/address_formatter.dart';
 import '../utils/formatters.dart';
 import 'haptic_service.dart';
+import 'media_watermark_service.dart';
 import 'sntp_client.dart';
 import 'storage_service.dart';
 
@@ -487,7 +488,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final destination =
         '${captureDir.path}/zerocam_${DateTime.now().millisecondsSinceEpoch}.jpg';
-    return File(picture.path).copy(destination).then((file) => file.path);
+    // 取景框和成片统一为 3:4；保留裁剪后的相机原始分辨率。
+    final bytes = await File(picture.path).readAsBytes();
+    final cropped = await cropImageForCamera(bytes);
+    await File(destination).writeAsBytes(cropped, flush: true);
+    return destination;
   }
 
   /// 把相机插件产生的临时录像复制到临时目录，保证合成期间路径稳定。
@@ -497,9 +502,25 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (!await videoDir.exists()) {
       await videoDir.create(recursive: true);
     }
-    final destination =
-        '${videoDir.path}/zerocam_raw_${DateTime.now().millisecondsSinceEpoch}.mp4';
-    return File(video.path).copy(destination).then((file) => file.path);
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final sourceCopy = '${videoDir.path}/zerocam_raw_$stamp.mp4';
+    final destination = '${videoDir.path}/zerocam_camera_$stamp.mp4';
+    await File(video.path).copy(sourceCopy);
+    try {
+      // 相机取景框为 3:4；录像同样居中裁成 3:4，保证预览与成片一致。
+      await cropVideoForWatermark(
+        inputPath: sourceCopy,
+        outputPath: destination,
+      );
+    } finally {
+      try {
+        final raw = File(sourceCopy);
+        if (await raw.exists()) await raw.delete();
+      } catch (_) {
+        // 临时原始文件清理失败不影响成片。
+      }
+    }
+    return destination;
   }
 
   // ---------- 定位 ----------
@@ -1161,7 +1182,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
           .timeout(const Duration(seconds: 3));
       request.headers.set(
         HttpHeaders.userAgentHeader,
-        'ZerocamFreeCamera/1.3.0 (https://github.com/input111/Zerocam)',
+        'ZerocamFreeCamera/1.3.1 (https://github.com/input111/Zerocam)',
       );
       request.headers.set(HttpHeaders.acceptLanguageHeader, 'zh-CN,zh;q=0.9');
       final response = await request.close().timeout(

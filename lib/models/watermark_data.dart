@@ -14,6 +14,7 @@ class WatermarkData {
     this.longitude,
     this.accuracy,
     this.altitude,
+    this.showTitle = true,
   });
 
   final String templateId;
@@ -28,6 +29,9 @@ class WatermarkData {
   final double? longitude;
   final double? accuracy;
   final double? altitude;
+
+  /// 是否显示水印顶部的标题/品牌行；相机默认显示，图片/视频生成时可关闭。
+  final bool showTitle;
 
   bool get isYuanDao => templateId == 'yuandao';
 
@@ -46,6 +50,7 @@ class WatermarkData {
     'longitude': longitude,
     'accuracy': accuracy,
     'altitude': altitude,
+    'showTitle': showTitle,
   };
 
   static WatermarkData? fromJson(dynamic raw) {
@@ -79,6 +84,7 @@ class WatermarkData {
       longitude: (raw['longitude'] as num?)?.toDouble(),
       accuracy: (raw['accuracy'] as num?)?.toDouble(),
       altitude: (raw['altitude'] as num?)?.toDouble(),
+      showTitle: raw['showTitle'] is bool ? raw['showTitle'] as bool : true,
     );
   }
 }

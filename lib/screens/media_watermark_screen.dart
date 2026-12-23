@@ -50,6 +50,8 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
 
   late AppController _controller;
   String _templateId = 'official';
+  Map<FieldKey, bool> _fieldVisible = {};
+  bool _showTitle = true;
   String? _mediaPath;
   Duration? _videoDuration;
   bool _busy = false;
@@ -63,8 +65,17 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
     super.initState();
     _controller = AppScope.read(context);
     _templateId = _controller.active.templateId;
+    _fieldVisible = _visibleFieldsFor(_templateId);
     _applyTemplateText(_templateId, preserveLocation: true);
     _time.text = _formatDateTimeInput(DateTime.now());
+  }
+
+  Map<FieldKey, bool> _visibleFieldsFor(String templateId) {
+    final definition = templateById(templateId);
+    return {
+      for (final key in kFieldOrder)
+        key: definition.defaultFields[key] ?? false,
+    };
   }
 
   @override
@@ -96,7 +107,11 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
     );
     if (selected == null || selected == _templateId) return;
     if (!mounted) return;
-    setState(() => _templateId = selected);
+    setState(() {
+      _templateId = selected;
+      _fieldVisible = _visibleFieldsFor(selected);
+      _showTitle = true;
+    });
     _applyTemplateText(selected, preserveLocation: true);
   }
 
@@ -277,14 +292,23 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
     final remark = _remark.text.trim();
 
     final fields = {
-      FieldKey.time: true,
-      FieldKey.project: project.isNotEmpty,
-      FieldKey.address: address.isNotEmpty,
-      FieldKey.coords: latitude != null && longitude != null,
-      FieldKey.altitude: altitude != null,
-      FieldKey.accuracy: accuracy != null,
-      FieldKey.weather: weather.isNotEmpty,
-      FieldKey.remark: remark.isNotEmpty,
+      FieldKey.time: _fieldVisible[FieldKey.time] == true,
+      FieldKey.project:
+          _fieldVisible[FieldKey.project] == true && project.isNotEmpty,
+      FieldKey.address:
+          _fieldVisible[FieldKey.address] == true && address.isNotEmpty,
+      FieldKey.coords:
+          _fieldVisible[FieldKey.coords] == true &&
+          latitude != null &&
+          longitude != null,
+      FieldKey.altitude:
+          _fieldVisible[FieldKey.altitude] == true && altitude != null,
+      FieldKey.accuracy:
+          _fieldVisible[FieldKey.accuracy] == true && accuracy != null,
+      FieldKey.weather:
+          _fieldVisible[FieldKey.weather] == true && weather.isNotEmpty,
+      FieldKey.remark:
+          _fieldVisible[FieldKey.remark] == true && remark.isNotEmpty,
     };
 
     final data = WatermarkData(
@@ -300,6 +324,7 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
       longitude: longitude,
       altitude: altitude,
       accuracy: accuracy,
+      showTitle: _showTitle,
     );
     final snapshot = CaptureSnapshot(
       watermark: data,
@@ -396,6 +421,8 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
                   _buildTemplateCard(template),
                   const SizedBox(height: 18),
                   _buildFieldsCard(),
+                  const SizedBox(height: 18),
+                  _buildOptionsCard(),
                 ],
               ),
             ),
@@ -424,6 +451,7 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
   Widget _buildMediaCard() {
     if (!_hasMedia) {
       return AppCard(
+        padding: const EdgeInsets.all(14),
         child: Column(
           children: [
             Container(
@@ -474,6 +502,7 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
 
     final path = _mediaPath!;
     return AppCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -646,6 +675,7 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
         ),
         const SizedBox(height: 12),
         AppCard(
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
               _LabeledTextField(label: '水印标题', controller: _title),
@@ -728,6 +758,88 @@ class _MediaWatermarkScreenState extends State<MediaWatermarkScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildOptionsCard() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '水印选项',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.1,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          '关闭的字段不会写入水印；留空的内容也不会显示。',
+          style: TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5),
+        ),
+        const SizedBox(height: 8),
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+          child: Column(
+            children: [
+              _optionRow(
+                '水印标题',
+                _showTitle,
+                (value) => setState(() => _showTitle = value),
+              ),
+              for (final key in kFieldOrder)
+                _optionRow(
+                  _optionLabel(key),
+                  _fieldVisible[key] == true,
+                  (value) => setState(() => _fieldVisible[key] = value),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _optionRow(String label, bool value, ValueChanged<bool> onChanged) {
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '显示$label',
+              style: const TextStyle(fontSize: 13, color: AppColors.text),
+            ),
+          ),
+          AppSwitch(
+            value: value,
+            semanticLabel: '显示$label',
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _optionLabel(FieldKey key) {
+    switch (key) {
+      case FieldKey.time:
+        return '时间';
+      case FieldKey.project:
+        return '项目 / 现场';
+      case FieldKey.address:
+        return '详细地址';
+      case FieldKey.coords:
+        return '经纬度';
+      case FieldKey.altitude:
+        return '海拔';
+      case FieldKey.accuracy:
+        return '定位精度';
+      case FieldKey.weather:
+        return '天气';
+      case FieldKey.remark:
+        return '备注';
+    }
   }
 }
 

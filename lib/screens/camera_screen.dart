@@ -344,7 +344,14 @@ class _CameraScreenState extends State<CameraScreen> with RouteAware {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildViewfinder(controller, template, liveData),
+              child: Center(
+                child: AspectRatio(
+                  // 取景框、照片、视频统一 3:4：取景时居中裁切，
+                  // 拍照/录像后按同一比例落盘，避免预览与成片不一致。
+                  aspectRatio: 3 / 4,
+                  child: _buildViewfinder(controller, template, liveData),
+                ),
+              ),
             ),
           ),
           _buildLockBar(controller),

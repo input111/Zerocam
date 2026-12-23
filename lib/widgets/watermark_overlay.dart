@@ -90,46 +90,47 @@ class WatermarkOverlay extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 2,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(1),
+                if (data.showTitle)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 2,
+                        height: 13,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            // “零点相机”这类模板名已经带品牌，不再重复显示
-                            // “零点相机 / 零点相机”。
-                            if (!data.templateName.startsWith('零点相机')) ...[
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              // “零点相机”这类模板名已经带品牌，不再重复显示
+                              // “零点相机 / 零点相机”。
+                              if (!data.templateName.startsWith('零点相机')) ...[
+                                TextSpan(
+                                  text: '零点相机',
+                                  style: _kickerStyle(narrow),
+                                ),
+                                TextSpan(
+                                  text: ' / ',
+                                  style: _kickerStyle(narrow, opacity: 0.45),
+                                ),
+                              ],
                               TextSpan(
-                                text: '零点相机',
+                                text: data.templateName,
                                 style: _kickerStyle(narrow),
                               ),
-                              TextSpan(
-                                text: ' / ',
-                                style: _kickerStyle(narrow, opacity: 0.45),
-                              ),
                             ],
-                            TextSpan(
-                              text: data.templateName,
-                              style: _kickerStyle(narrow),
-                            ),
-                          ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 if (fields[FieldKey.time] == true) ...[
                   const SizedBox(height: 4),
                   Row(
